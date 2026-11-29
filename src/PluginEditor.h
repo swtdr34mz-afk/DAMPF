@@ -235,6 +235,7 @@ public:
     void jackWheel(int idx, float delta);
     void jackMenu(int idx);
     int hoverJack = -1;
+    void addCable(int from, int to);       /* (jack indices: an in is its DP_D..., an out DP_NDST + its DP_S...) */
 
 private:
     void timerCallback() override;
@@ -250,7 +251,6 @@ private:
     void drawCable(juce::Graphics &g, P2 a, P2 b, juce::Colour col, float sag, bool dead, float wobble);
     int jackAt(P2 p) const;
     int cableAt(int jackIdx, int lyr) const;    /* a cable ending at the jack (-1: none) */
-    void addCable(int from, int to);
     juce::Rectangle<float> cableBounds() const;
     void repaintCables();
 

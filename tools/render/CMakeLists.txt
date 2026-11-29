@@ -37,3 +37,10 @@ target_sources(dp_ui_test PRIVATE ui_test.cpp ${DP_SOURCES})
 target_include_directories(dp_ui_test PRIVATE ${R}/dsp ${R}/src)
 target_compile_definitions(dp_ui_test PRIVATE ${DP_DEFS})
 target_link_libraries(dp_ui_test PRIVATE DPRenderData juce::juce_audio_utils juce::juce_recommended_config_flags)
+
+# the demo film, played and filmed by the plugin itself (film.cpp); cut with edit_film.py
+juce_add_console_app(dp_film PRODUCT_NAME "dp_film")
+target_sources(dp_film PRIVATE film.cpp ${DP_SOURCES})
+target_include_directories(dp_film PRIVATE ${R}/dsp ${R}/src)
+target_compile_definitions(dp_film PRIVATE ${DP_DEFS})
+target_link_libraries(dp_film PRIVATE DPRenderData juce::juce_audio_utils juce::juce_recommended_config_flags)
