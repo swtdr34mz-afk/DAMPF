@@ -3,6 +3,7 @@
 #include "PluginEditor.h"
 #include "BinaryData.h"
 #include "Art.h"
+#include "Metal.h"
 #include <cmath>
 #include <cstring>
 
@@ -99,7 +100,7 @@ Fonts &Fonts::get()
 }
 void Fonts::release() { delete fonts; fonts = nullptr; }
 void releaseBackground();
-UiResources::~UiResources() { Fonts::release(); dp_art::releaseCaches(); releaseBackground(); }
+UiResources::~UiResources() { Fonts::release(); dp_art::releaseCaches(); dp_metal::release(); releaseBackground(); }
 juce::Font Fonts::label(float h) const { return juce::Font(juce::FontOptions(regular).withHeight(h)); }
 juce::Font Fonts::heavy(float h) const { return juce::Font(juce::FontOptions(bold).withHeight(h)); }
 
@@ -244,8 +245,12 @@ static float toggleValue(int p, int pos)
 void Toggle::paint(juce::Graphics &g)
 {
     int n = togglePositions(param()), k = togglePos(param(), value());
-    float pos = n <= 1 ? 0.0f : 1.0f - 2.0f * (float)k / (float)(n - 1);
-    dp_art::toggle(g, getLocalBounds().toFloat().getCentre(), pos, variant);
+    /* (traced: the nut, the bushing, the chrome lever; the panel under it in the chrome - black or gunmetal) */
+    Colour under = getX() > (int)SEAM ? Colour(0xff4c5056) : Colour(0xff1a1a1c);
+    auto img = dp_metal::toggle(k, n, (int)(variant % 3), under, ART);
+    auto c = getLocalBounds().toFloat().getCentre();
+    g.setOpacity(1.0f);
+    g.drawImage(img, juce::Rectangle<float>(c.x - 20.0f, c.y - 27.0f, 40.0f, 54.0f), juce::RectanglePlacement::stretchToFit);
 }
 void Toggle::mouseDown(const juce::MouseEvent &e)
 {
@@ -563,7 +568,7 @@ Toggle *Panel::toggle(Bind b, int o, P2 c, const juce::String &label, std::initi
 {
     auto *t = new Toggle(*this, b, o, (juce::uint32)(c.x * 31.0f + c.y));
     owned.emplace_back(t); controls.push_back(t); addAndMakeVisible(t);
-    t->setBounds(juce::Rectangle<float>(c.x - 18, c.y - 30, 36, 60).toNearestInt());
+    t->setBounds(juce::Rectangle<float>(c.x - 20, c.y - 27, 40, 54).toNearestInt());
     bool m = dp_param_monster(t->param()) != 0;
     if (label.isNotEmpty()) prints.push_back({ label, { c.x - 56, c.y - 62, 112, 30 }, 14.5f, true, juce::Justification::centredBottom, true, m });
     int n = (int)pos.size(), i = 0;
@@ -1075,15 +1080,55 @@ void Panel::paintBackground(juce::Graphics &g)
         g.setColour(ink(p.monster, 0.86f + 0.14f * rnd.nextFloat()));
         g.drawFittedText(p.text, p.r.toNearestInt(), p.j, 2, 0.85f);
     }
+    /* where the cables go in and out all day: the plugs' metal tips have scratched the gunmetal round each jack - arcs
+       where a plug slid round looking for the hole, short scrapes outward, the paint polished bright near the nut;
+       the classic's jacks more than the monster's (they have been there longer) */
+    for (size_t i = 0; i < jacks.size(); i++) {
+        auto &j = jacks[i];
+        juce::Random wr((juce::int64)(i * 7919 + 17));
+        float use = (j.monster ? 0.55f : 1.0f) * (0.6f + 0.6f * wr.nextFloat());
+        /* the polish: a soft brighter ring round the nut */
+        juce::ColourGradient pg(Colour(0x00ffffff), j.c.x, j.c.y, Colour(0x00ffffff), j.c.x + 24.0f, j.c.y, true);
+        pg.addColour(0.6, Colour(0xffffffff).withAlpha(0.05f * use));
+        pg.addColour(0.7, Colour(0xffffffff).withAlpha(0.025f * use));
+        g.setGradientFill(pg); g.fillEllipse(j.c.x - 24, j.c.y - 24, 48, 48);
+        int nArc = (int)(4 + 7 * use), nScr = (int)(2 + 5 * use);
+        for (int k = 0; k < nArc; k++) {
+            float r = 12.5f + wr.nextFloat() * 5.0f, a0 = wr.nextFloat() * 2.0f * PI, span = 0.1f + wr.nextFloat() * 0.6f;
+            juce::Path p;
+            p.addCentredArc(j.c.x, j.c.y, r, r * (0.95f + 0.1f * wr.nextFloat()), 0.0f, a0, a0 + span, true);
+            g.setColour(Colour(0xffe8ecf0).withAlpha((0.1f + 0.22f * wr.nextFloat()) * use));
+            g.strokePath(p, juce::PathStrokeType(0.25f + 0.25f * wr.nextFloat()));
+            g.setColour(Colour(0x40000000));
+            g.strokePath(p, juce::PathStrokeType(0.3f), juce::AffineTransform::translation(0.3f, 0.45f));
+        }
+        for (int k = 0; k < nScr; k++) {
+            float a = wr.nextFloat() * 2.0f * PI, r0 = 12.0f + wr.nextFloat() * 3.0f, len = 1.5f + wr.nextFloat() * wr.nextFloat() * 6.0f;
+            float bend = (wr.nextFloat() - 0.5f) * 0.5f;
+            P2 p0 = j.c + P2(std::cos(a), std::sin(a)) * r0, p1 = j.c + P2(std::cos(a + bend), std::sin(a + bend)) * (r0 + len);
+            g.setColour(Colour(0xfff2f4f6).withAlpha((0.14f + 0.22f * wr.nextFloat()) * use));
+            g.drawLine(p0.x, p0.y, p1.x, p1.y, 0.25f + 0.25f * wr.nextFloat());
+            g.setColour(Colour(0x38000000)); g.drawLine(p0.x + 0.3f, p0.y + 0.45f, p1.x + 0.3f, p1.y + 0.45f, 0.3f);
+        }
+        /* a few nicks where a tip hit hard */
+        for (int k = 0; k < (int)(2 + 4 * use); k++) {
+            float a = wr.nextFloat() * 2.0f * PI, r = 12.5f + wr.nextFloat() * 5.0f;
+            P2 c = j.c + P2(std::cos(a), std::sin(a)) * r;
+            g.setColour(Colour(0xffd8dce0).withAlpha(0.35f * use)); g.fillEllipse(c.x - 0.6f, c.y - 0.5f, 1.2f, 1.0f);
+            g.setColour(Colour(0x50000000)); g.fillEllipse(c.x - 0.3f, c.y + 0.2f, 0.9f, 0.7f);
+        }
+    }
     /* the patchbay's jacks: the ins plain, the outs on a light tag (as on the old synths); the monster's ringed in green */
     for (size_t i = 0; i < jacks.size(); i++) {
         auto &j = jacks[i];
-        if (j.monster) { g.setColour(MINT.withAlpha(0.7f)); g.drawEllipse(j.c.x - 15, j.c.y - 15, 30, 30, 1.4f); }
-        jack(g, j.c, 10.0f, (juce::uint32)(i * 13 + 5));
+        if (j.monster) { g.setColour(MINT.withAlpha(0.7f)); g.drawEllipse(j.c.x - 18.5f, j.c.y - 18.5f, 37, 37, 1.4f); }
+        g.setOpacity(1.0f);
+        g.drawImage(dp_metal::jack((int)i, Colour(0xff4c5056), ART), juce::Rectangle<float>(j.c.x - 16.0f, j.c.y - 15.0f, 32.0f, 32.0f),
+                    juce::RectanglePlacement::stretchToFit);
         juce::String n = j.out ? DP_SRC_NAME[j.id] : DP_DST_NAME[j.id];
         auto f = F.heavy(12.0f);
         float tw = juce::GlyphArrangement::getStringWidth(f, n) + 10.0f;
-        juce::Rectangle<float> t(j.c.x - tw * 0.5f, j.c.y + 19, tw, 16);
+        juce::Rectangle<float> t(j.c.x - tw * 0.5f, j.c.y + 22, tw, 16);
         if (j.out) {
             g.setColour(ink(j.monster, 0.92f)); g.fillRoundedRectangle(t, 3.0f);
             g.setColour(Colour(0xff121314)); g.setFont(f); g.drawText(n, t, juce::Justification::centred);

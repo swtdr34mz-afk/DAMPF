@@ -69,6 +69,7 @@ target_sources(Dampf PRIVATE
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/Art.cpp
+    src/Metal.cpp
     dsp/dampf.c
     dsp/params.c
     dsp/params_data.c

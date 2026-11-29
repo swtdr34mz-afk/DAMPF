@@ -708,31 +708,6 @@ void staple(juce::Graphics &g, P2 a, P2 b, juce::uint32 seed)
     }
 }
 
-void toggle(juce::Graphics &g, P2 c, float pos, juce::uint32 seed)
-{
-    Rng r(seed);
-    /* the nut and its washer */
-    jack(g, c, 9.0f, seed);
-    g.setColour(Colour(0xff0e0e0f)); g.fillEllipse(c.x - 4.6f, c.y - 4.6f, 9.2f, 9.2f);
-    /* the bat: chrome, tapered, its tip a ball; it leans up or down (seen from above: it gets shorter in the middle) */
-    float len = 22.0f * std::abs(pos) + 4.0f;
-    float dir = pos >= 0 ? -1.0f : 1.0f;
-    P2 tip(c.x + r.bi() * 0.4f, c.y + dir * len);
-    juce::Path bat;
-    bat.startNewSubPath(c.x - 3.4f, c.y);
-    bat.lineTo(tip.x - 2.2f, tip.y);
-    bat.lineTo(tip.x + 2.2f, tip.y);
-    bat.lineTo(c.x + 3.4f, c.y);
-    bat.closeSubPath();
-    g.setColour(Colour(0x70000000)); g.fillPath(bat, juce::AffineTransform::translation(2.5f, 3.5f));
-    juce::ColourGradient cg(Colour(0xff5a5d61), c.x - 3.4f, c.y, Colour(0xff2a2b2e), c.x + 3.4f, c.y, false);
-    cg.addColour(0.32, Colour(0xfff4f4f2)); cg.addColour(0.55, Colour(0xffa4a7ab));
-    g.setGradientFill(cg); g.fillPath(bat);
-    juce::ColourGradient bg(Colour(0xfffafaf8), tip.x - 2.0f, tip.y - 2.5f, Colour(0xff3b3d40), tip.x + 3.0f, tip.y + 3.0f, true);
-    g.setGradientFill(bg); g.fillEllipse(tip.x - 3.6f, tip.y - 3.6f, 7.2f, 7.2f);
-    g.setColour(Colour(0x60000000)); g.drawEllipse(tip.x - 3.6f, tip.y - 3.6f, 7.2f, 7.2f, 0.5f);
-}
-
 void plug(juce::Graphics &g, P2 c, Colour boot, float angle)
 {
     /* seen from above as it sits in the jack: the knurled metal sleeve, the boot over it, toward the cable */

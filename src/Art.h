@@ -38,10 +38,8 @@ void rearStrip(juce::Graphics &g, juce::Rectangle<float> r);
 void rearJack(juce::Graphics &g, juce::Point<float> c, float r, juce::uint32 v);
 void rearSwitch(juce::Graphics &g, juce::Point<float> c);
 void rearMidi(juce::Graphics &g, juce::Point<float> c, float r);
-/* DAMPF's own: a staple of the seam between the two panels (a and b: its legs' holes), a toggle switch (its lever at
-   pos -1 down .. 1 up), a cable plug (its boot in the cable's colour) */
+/* DAMPF's own: a staple of the seam between the two panels (a and b: its legs' holes), a cable plug (its boot in the cable's colour) */
 void staple(juce::Graphics &g, juce::Point<float> a, juce::Point<float> b, juce::uint32 seed);
-void toggle(juce::Graphics &g, juce::Point<float> c, float pos, juce::uint32 seed);
 void plug(juce::Graphics &g, juce::Point<float> c, juce::Colour boot, float angle);
 void releaseCaches();
 

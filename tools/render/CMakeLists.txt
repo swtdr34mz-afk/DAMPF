@@ -15,7 +15,7 @@ else()
     FetchContent_MakeAvailable(juce)
 endif()
 set(R ${CMAKE_CURRENT_SOURCE_DIR}/../..)
-set(DP_SOURCES ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp
+set(DP_SOURCES ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp ${R}/src/Metal.cpp
     ${R}/dsp/dampf.c ${R}/dsp/params.c ${R}/dsp/params_data.c ${R}/dsp/presets.c)
 juce_add_binary_data(DPRenderData SOURCES ${R}/fonts/DejaVuSansCondensed.ttf ${R}/fonts/DejaVuSansCondensed-Bold.ttf)
 set(DP_DEFS
