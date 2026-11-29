@@ -1,0 +1,14 @@
+# DAMPF – changes
+
+The newest first. To release a new version: raise the number in VERSION and put its notes here under
+"## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
+downloads are built into it, and the website and the Discord post follow.
+
+## 0.1.0
+- First version: a percussion synthesizer in the spirit of the Moog DFAM and the Behringer EDGE - two VCOs with their decay envelope, 1-2 FM, hard sync, noise or external audio, a ladder filter (low or high pass) with its envelope, the VCA with fast or slow attack, the 8-step sequencer with PITCH and VELOCITY per step, TEMPO, RUN/STOP, TRIGGER, ADVANCE and a patchbay with real cables.
+- The FRANKENSTEIN button: green glass that shimmers. Pressed, it wakes the monster - four layers (each a whole voice with its own sequencer, patch and out), up to 32 steps per layer with its own length, per step a chance, ratchets, micro timing and parameter locks, MORPH from A to B, MUTATE, a wave folder, through-zero FM, the filter morphing LP-BP-HP, DRIVE, the BODY resonator (membrane, plate, bell, tube), a third envelope, a curve for all envelopes, a looping envelope, AGE, a scale per layer and MIDI out.
+- The BOLT: held, it shocks the monster (FM burst, ratchets, screaming filter, pitch chaos) - let go, it is gone at once.
+- Living cables: drag from jack to jack; awake, each cable has an amount (+/-), a slew and a function (thru, rectify, sample & hold, comparator), and there are more jacks (EG 3, EXT IN, RANDOM, BOLT; FOLD, BODY, DRIVE, EG 3 DECAY).
+- 16 presets: 8 classic (DAMPFHAMMER, KESSELPAUKE, FUNKENFLUG, ACID KOLBEN, MOTORBLOCK, SCHMIEDE, NEBELHORN, TROMMELFELL) and 8 for the monster (VIER HERZEN, BLITZABLEITER, LABOR 23, GRABESRUHE, ELEKTRODE, AUFERSTEHUNG, KNOCHENSAEGE, DACHBODENFUND); save your own.
+- The panel: the classic's black face on a walnut cheek, the monster's gunmetal plate stapled onto it, each knob its own, dust and fingerprints, one lamp; photo-real toggle switches (traced like HEXENKESSEL's: nut, bushing, chrome lever) and patch jacks (polished hex nut, the sleeve's rim, the contact inside), the gunmetal scratched round every jack by years of plug tips; section zoom, the window's size kept, right-click on any control for MIDI learn, CC 74 moves the cutoff around its knob.
+- VST3 for Windows, VST3 / AU / Standalone for the Mac, VST3 / LV2 / Standalone for Linux.

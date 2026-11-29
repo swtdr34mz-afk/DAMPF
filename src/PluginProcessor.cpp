@@ -1,0 +1,402 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (DAMPF) */
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include <cmath>
+
+/* ------------------------------------------------------------------------------- parameters --- */
+juce::String dpValueText(int i, float v)
+{
+    char t[40];
+    dp_value_text(i, v, t, (int)sizeof t);
+    return juce::String(t);
+}
+juce::String dpParamName(int i)
+{
+    char t[48];
+    dp_param_name(i, t, (int)sizeof t);
+    return juce::String(t);
+}
+
+juce::AudioProcessorValueTreeState::ParameterLayout DpProcessor::createLayout()
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+    std::vector<float> def((size_t)DP_NPARAM);
+    std::vector<dp_layer_data_t> data(DP_LAYERS);
+    dp_preset(0, def.data(), data.data());
+    for (int i = 0; i < DP_NPARAM; i++) {
+        const dp_param_t *d = dp_param_info(i);
+        juce::ParameterID id{ paramId(i), 1 };
+        auto name = dpParamName(i);
+        if (d->kind == PK_CHOICE) {
+            juce::StringArray ch;
+            for (int k = 0; k < d->count; k++) ch.add(d->choice[k]);
+            layout.add(std::make_unique<juce::AudioParameterChoice>(id, name, ch, (int)def[(size_t)i]));
+        } else if (d->kind == PK_SWITCH) {
+            juce::StringArray ch = i == P_FRANK ? juce::StringArray{ "ASLEEP", "AWAKE" } : juce::StringArray{ "OFF", "ON" };
+            layout.add(std::make_unique<juce::AudioParameterChoice>(id, name, ch, def[(size_t)i] > 0.5f ? 1 : 0));
+        } else {
+            float lo = d->kind == PK_BIPOLAR ? -1.0f : 0.0f;
+            layout.add(std::make_unique<juce::AudioParameterFloat>(
+                id, name, juce::NormalisableRange<float>(lo, 1.0f), def[(size_t)i],
+                juce::AudioParameterFloatAttributes().withStringFromValueFunction([i](float v, int) { return dpValueText(i, v); })));
+        }
+    }
+    return layout;
+}
+
+juce::AudioProcessor::BusesProperties DpProcessor::buses()
+{
+    auto b = BusesProperties().withInput("Ext In", juce::AudioChannelSet::stereo(), true)
+                              .withOutput("Main", juce::AudioChannelSet::stereo(), true);
+    const char *n[DP_LAYERS] = { "Layer I", "Layer II", "Layer III", "Layer IV" };
+    for (int l = 0; l < DP_LAYERS; l++) b = b.withOutput(n[l], juce::AudioChannelSet::stereo(), false);
+    return b;
+}
+
+DpProcessor::DpProcessor() : AudioProcessor(buses()), apvts(*this, nullptr, "DAMPF", createLayout())
+{
+    sent.assign((size_t)DP_NPARAM, -100.0f);
+    for (int i = 0; i < DP_NPARAM; i++) {
+        params.push_back(apvts.getParameter(paramId(i)));
+        raw.push_back(apvts.getRawParameterValue(paramId(i)));
+    }
+    for (int l = 0; l < DP_LAYERS; l++) {
+        step[l].store(-1); length[l].store(8); hits[l].store(0); level[l].store(0);
+        for (auto &m : mutation[l]) m.store(0);
+    }
+    engine = dp_new(44100.0f);
+    {
+        std::vector<float> v((size_t)DP_NPARAM);
+        std::vector<dp_layer_data_t> data(DP_LAYERS);
+        dp_preset(0, v.data(), data.data());
+        for (int l = 0; l < DP_LAYERS; l++) *dp_layer_data(engine, l) = data[(size_t)l];
+    }
+    uiScale.store(lastScale());
+    loadUserPresets();
+}
+
+DpProcessor::~DpProcessor() { dp_free(engine); }
+
+/* the size last used, in Documents/DAMPF/settings.xml: a new instance opens at it */
+static juce::File settingsFile() { return DpProcessor::userFolder().getChildFile("settings.xml"); }
+juce::File DpProcessor::userFolder()
+{
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("DAMPF");
+}
+float DpProcessor::lastScale()
+{
+    if (auto xml = juce::XmlDocument::parse(settingsFile()))
+        if (xml->hasAttribute("uiScale"))
+            return (float)juce::jlimit(0.35, 1.5, xml->getDoubleAttribute("uiScale"));
+    return -1.0f;
+}
+void DpProcessor::rememberScale(float s)
+{
+    if (s <= 0.0f) return;
+    juce::XmlElement xml("DPSETTINGS");
+    if (auto old = juce::XmlDocument::parse(settingsFile())) xml = *old;
+    xml.setAttribute("uiScale", (double)juce::jlimit(0.35f, 1.5f, s));
+    settingsFile().getParentDirectory().createDirectory();
+    xml.writeTo(settingsFile());
+}
+
+bool DpProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
+{
+    auto main = layouts.getMainOutputChannelSet();
+    if (main != juce::AudioChannelSet::stereo() && main != juce::AudioChannelSet::mono()) return false;
+    for (int b = 1; b < layouts.outputBuses.size(); b++) {
+        auto s = layouts.getChannelSet(false, b);
+        if (!s.isDisabled() && s != juce::AudioChannelSet::stereo()) return false;
+    }
+    for (int b = 0; b < layouts.inputBuses.size(); b++) {
+        auto s = layouts.getChannelSet(true, b);
+        if (!s.isDisabled() && s != juce::AudioChannelSet::stereo() && s != juce::AudioChannelSet::mono()) return false;
+    }
+    return true;
+}
+
+void DpProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
+{
+    dp_set_rate(engine, (float)sampleRate);
+    rate = sampleRate > 0 ? sampleRate : 44100.0;
+    noteOffs.clear();
+    noteOffs.reserve(512);
+    extBuf.assign((size_t)juce::jmax(1, samplesPerBlock) * 2, 0.0f);
+    monoTmp.assign((size_t)juce::jmax(1, samplesPerBlock) * 2, 0.0f);
+    std::fill(sent.begin(), sent.end(), -100.0f);
+    sendParams(true);
+}
+
+void DpProcessor::sendParams(bool all)
+{
+    for (int i = 0; i < DP_NPARAM; i++) {
+        float v = raw[(size_t)i]->load();
+        if (all || v != sent[(size_t)i]) { dp_param(engine, i, v); sent[(size_t)i] = v; }
+    }
+}
+
+void DpProcessor::setValue(int i, float v)
+{
+    auto *p = params[(size_t)i];
+    p->setValueNotifyingHost(p->convertTo0to1(juce::jlimit(dp_param_min(i), dp_param_max(i), v)));
+}
+
+/* ------------------------------------------------------------------------------------ MIDI --- */
+void DpProcessor::handleMidi(const juce::MidiMessage &m)
+{
+    if (m.isNoteOn()) dp_note(engine, m.getNoteNumber(), m.getFloatVelocity());
+    else if (m.isController()) dp_cc(engine, m.getControllerNumber(), (float)m.getControllerValue() / 127.0f);
+    else if (m.isAllNotesOff() || m.isAllSoundOff()) dp_all_off(engine);
+}
+
+void DpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    const juce::ScopedTryLock sl(stateLock);
+    const int n = buffer.getNumSamples();
+    if (!sl.isLocked()) { buffer.clear(); midi.clear(); return; }
+    if ((int)extBuf.size() < n) { extBuf.resize((size_t)n); monoTmp.resize((size_t)n); }
+    /* the external audio (read before the outs write over the same channels) */
+    bool haveExt = false;
+    if (getBusCount(true) > 0 && getBus(true, 0) != nullptr && getBus(true, 0)->isEnabled()) {
+        auto in = getBusBuffer(buffer, true, 0);
+        if (in.getNumChannels() > 0) {
+            haveExt = true;
+            for (int i = 0; i < n; i++) {
+                float s = in.getSample(0, i);
+                if (in.getNumChannels() > 1) s = 0.5f * (s + in.getSample(1, i));
+                extBuf[(size_t)i] = s;
+            }
+        }
+    }
+    if (!haveExt) std::fill(extBuf.begin(), extBuf.begin() + n, 0.0f);
+    for (int c = 0; c < buffer.getNumChannels(); c++) buffer.clear(c, 0, n);
+
+    sendParams(false);
+    dp_offline(engine, isNonRealtime() ? 1 : 0);
+    {
+        float hb = 0.0f; double ppq = 0.0; bool playing = false;
+        if (auto *ph = getPlayHead())
+            if (auto pos = ph->getPosition()) {
+                if (auto b = pos->getBpm()) hb = (float)*b;
+                if (auto q = pos->getPpqPosition()) ppq = *q;
+                playing = pos->getIsPlaying();
+            }
+        dp_transport(engine, hb, ppq, playing ? 1 : 0);
+    }
+    if (int r = runRequest.exchange(-1); r >= 0) dp_run(engine, r);
+    if (advanceRequest.exchange(0)) dp_advance(engine, -1);
+    if (triggerRequest.exchange(0)) dp_trigger(engine, -1, -1.0f);
+    if (panicRequest.exchange(0)) dp_all_off(engine);
+    if (int c = mutateClearRequest.exchange(0)) dp_mutate_clear(engine, c - 2);     /* (1 + layer + 1, or 1: all) */
+    if (int c = storeBRequest.exchange(0)) dp_store_b(engine, c - 2);
+
+    auto mainBus = getBusBuffer(buffer, false, 0);
+    float *l = mainBus.getWritePointer(0);
+    float *r = mainBus.getNumChannels() > 1 ? mainBus.getWritePointer(1) : monoTmp.data();
+    float *auxL[DP_LAYERS] = {}, *auxR[DP_LAYERS] = {};
+    for (int k = 0; k < DP_LAYERS; k++) {
+        if (k + 1 >= getBusCount(false)) break;
+        auto *bus = getBus(false, k + 1);
+        if (bus == nullptr || !bus->isEnabled()) continue;
+        auto ab = getBusBuffer(buffer, false, k + 1);
+        if (ab.getNumChannels() < 2) continue;
+        auxL[k] = ab.getWritePointer(0);
+        auxR[k] = ab.getWritePointer(1);
+    }
+    juce::MidiBuffer out;
+    int pos = 0;
+    auto renderTo = [&](int end) {
+        if (end <= pos) return;
+        float *al[DP_LAYERS], *ar[DP_LAYERS];
+        for (int k = 0; k < DP_LAYERS; k++) { al[k] = auxL[k] ? auxL[k] + pos : nullptr; ar[k] = auxR[k] ? auxR[k] + pos : nullptr; }
+        dp_render(engine, extBuf.data() + pos, l + pos, r + pos, al, ar, end - pos);
+        hitsToMidi(out, pos, n);
+        pos = end;
+    };
+    hitsToMidi(out, 0, n);                  /* (hits from the panel, at the block's start) */
+    for (const auto meta : midi) {
+        renderTo(juce::jlimit(0, n, meta.samplePosition));
+        handleMidi(meta.getMessage());
+    }
+    renderTo(n);
+    if (mainBus.getNumChannels() == 1)
+        for (int i = 0; i < n; i++) l[i] = 0.5f * (l[i] + r[i]);
+    /* the notes' ends (one may fall in a later block) */
+    for (auto it = noteOffs.begin(); it != noteOffs.end();) {
+        if (it->due < sampleClock + n) {
+            out.addEvent(juce::MidiMessage::noteOff(it->channel, it->note), (int)juce::jlimit<juce::int64>(0, n - 1, it->due - sampleClock));
+            it = noteOffs.erase(it);
+        } else ++it;
+    }
+    sampleClock += n;
+    midi.swapWith(out);
+
+    running.store(dp_running(engine));
+    bpm.store(dp_bpm(engine));
+    awake.store(dp_awake(engine));
+    bolt.store(dp_bolt_level(engine));
+    for (int k = 0; k < DP_LAYERS; k++) {
+        step[k].store(dp_step(engine, k));
+        length[k].store(dp_length(engine, k));
+        hits[k].store(dp_hits(engine, k));
+        level[k].store(dp_level(engine, k));
+        for (int s = 0; s < DP_STEPS; s++) mutation[k][s].store(dp_mutation(engine, k, s));
+    }
+}
+
+/* the monster's hits as notes: channel = its layer */
+void DpProcessor::hitsToMidi(juce::MidiBuffer &out, int at, int n)
+{
+    dp_event_t ev[128];
+    int k = dp_take_events(engine, ev, 128);
+    for (int i = 0; i < k; i++) {
+        int ch = ev[i].layer + 1, note = ev[i].note;
+        int s = juce::jlimit(0, juce::jmax(0, n - 1), at + ev[i].offset);
+        for (auto it = noteOffs.begin(); it != noteOffs.end(); ++it)
+            if (it->note == note && it->channel == ch) { out.addEvent(juce::MidiMessage::noteOff(ch, note), s); noteOffs.erase(it); break; }
+        out.addEvent(juce::MidiMessage::noteOn(ch, note, (juce::uint8)juce::jlimit(1, 127, (int)std::lround(ev[i].velocity * 127.0f))), s);
+        noteOffs.push_back({ ch, note, sampleClock + s + (juce::int64)juce::jmax(0.01, (double)ev[i].length * rate) });
+    }
+}
+
+/* -------------------------------------------------------------------------------- programs --- */
+void DpProcessor::applyPreset(const std::vector<float> &v, const std::vector<dp_layer_data_t> &data)
+{
+    for (int i = 0; i < DP_NPARAM; i++) {
+        if (dp_preset_keeps(i)) continue;
+        auto *p = params[(size_t)i];
+        p->setValueNotifyingHost(p->convertTo0to1(v[(size_t)i]));
+    }
+    const juce::ScopedLock sl(stateLock);
+    for (int l = 0; l < DP_LAYERS && l < (int)data.size(); l++) *dp_layer_data(engine, l) = data[(size_t)l];
+    dp_mutate_clear(engine, -1);
+}
+
+void DpProcessor::setCurrentProgram(int index)
+{
+    if (index < 0 || index >= getNumPrograms()) return;
+    program = index;
+    std::vector<float> v((size_t)DP_NPARAM);
+    std::vector<dp_layer_data_t> data(DP_LAYERS);
+    if (index < DP_NPRESETS) dp_preset(index, v.data(), data.data());
+    else { v = userPresets[(size_t)(index - DP_NPRESETS)].v; data = userPresets[(size_t)(index - DP_NPRESETS)].data; }
+    applyPreset(v, data);
+    updateHostDisplay(ChangeDetails().withProgramChanged(true));
+}
+
+const juce::String DpProcessor::getProgramName(int index)
+{
+    if (index >= 0 && index < DP_NPRESETS) return DP_PRESETS[index].name;
+    if (index >= DP_NPRESETS && index < getNumPrograms()) return userPresets[(size_t)(index - DP_NPRESETS)].name;
+    return {};
+}
+
+static bool dataFromBase64(const juce::String &b64, std::vector<dp_layer_data_t> &data)
+{
+    juce::MemoryOutputStream blob;
+    if (!juce::Base64::convertFromBase64(blob, b64) || blob.getDataSize() != sizeof(dp_layer_data_t) * DP_LAYERS) return false;
+    data.resize(DP_LAYERS);
+    std::memcpy(data.data(), blob.getData(), blob.getDataSize());
+    for (auto &d : data) {                   /* (a damaged file must not reach the engine as it is) */
+        for (int s = 0; s < DP_STEPS; s++) {
+            d.prob[s] = (juce::uint8)juce::jmin(100, (int)d.prob[s]);
+            d.ratchet[s] = (juce::uint8)juce::jlimit(1, 4, (int)d.ratchet[s]);
+            d.micro[s] = (juce::int8)juce::jlimit(-50, 50, (int)d.micro[s]);
+            d.bProb[s] = (juce::uint8)juce::jmin(100, (int)d.bProb[s]);
+            for (auto &lk : d.locks[s]) if (lk.off >= DP_NVOICE) lk.off = -1;
+        }
+        for (auto &c : d.cables) if (c.src >= DP_NSRC || c.dst >= DP_NDST) c.used = 0;
+    }
+    return true;
+}
+
+void DpProcessor::loadUserPresets()
+{
+    userPresets.clear();
+    auto files = userFolder().getChildFile("Presets").findChildFiles(juce::File::findFiles, false, "*.dpf");
+    files.sort();
+    std::vector<float> def((size_t)DP_NPARAM);
+    std::vector<dp_layer_data_t> ddef(DP_LAYERS);
+    dp_preset(0, def.data(), ddef.data());
+    for (auto &f : files)
+        if (auto xml = juce::XmlDocument::parse(f)) {
+            if (!xml->hasTagName("DAMPFPRESET")) continue;
+            UserPreset u;
+            u.name = xml->getStringAttribute("name", f.getFileNameWithoutExtension());
+            u.v.resize((size_t)DP_NPARAM);
+            for (int i = 0; i < DP_NPARAM; i++)
+                u.v[(size_t)i] = juce::jlimit(dp_param_min(i), dp_param_max(i), (float)xml->getDoubleAttribute("p" + juce::String(i), def[(size_t)i]));
+            if (!dataFromBase64(xml->getStringAttribute("layers"), u.data)) u.data = ddef;
+            userPresets.push_back(std::move(u));
+        }
+}
+
+int DpProcessor::savePreset(const juce::String &name)
+{
+    auto clean = name.trim().toUpperCase().substring(0, 16);
+    if (clean.isEmpty()) return -1;
+    juce::XmlElement xml("DAMPFPRESET");
+    xml.setAttribute("name", clean);
+    xml.setAttribute("version", 1);
+    for (int i = 0; i < DP_NPARAM; i++) xml.setAttribute("p" + juce::String(i), (double)value(i));
+    {
+        const juce::ScopedLock sl(stateLock);
+        std::vector<dp_layer_data_t> d(DP_LAYERS);
+        for (int l = 0; l < DP_LAYERS; l++) d[(size_t)l] = *dp_layer_data(engine, l);
+        xml.setAttribute("layers", juce::Base64::toBase64(d.data(), sizeof(dp_layer_data_t) * DP_LAYERS));
+    }
+    auto folder = userFolder().getChildFile("Presets");
+    folder.createDirectory();
+    if (!xml.writeTo(folder.getChildFile(juce::File::createLegalFileName(clean) + ".dpf"))) return -1;
+    loadUserPresets();
+    for (size_t i = 0; i < userPresets.size(); i++)
+        if (userPresets[i].name == clean) {
+            program = DP_NPRESETS + (int)i;
+            updateHostDisplay(ChangeDetails().withProgramChanged(true));
+            return program;
+        }
+    return -1;
+}
+
+/* ----------------------------------------------------------------------------------- state --- */
+void DpProcessor::getStateInformation(juce::MemoryBlock &dest)
+{
+    auto state = apvts.copyState();
+    std::unique_ptr<juce::XmlElement> xml(state.createXml());
+    xml->setAttribute("program", program);
+    xml->setAttribute("uiScale", (double)uiScale.load());
+    xml->setAttribute("page", page.load());
+    xml->setAttribute("selStep", selStep.load());
+    {
+        const juce::ScopedLock sl(stateLock);
+        std::vector<dp_layer_data_t> d(DP_LAYERS);
+        for (int l = 0; l < DP_LAYERS; l++) d[(size_t)l] = *dp_layer_data(engine, l);
+        xml->setAttribute("layers", juce::Base64::toBase64(d.data(), sizeof(dp_layer_data_t) * DP_LAYERS));
+    }
+    copyXmlToBinary(*xml, dest);
+}
+
+void DpProcessor::setStateInformation(const void *data, int size)
+{
+    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
+    if (!xml || !xml->hasTagName(apvts.state.getType())) return;
+    program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 0));
+    {
+        double v = xml->getDoubleAttribute("uiScale", (double)lastScale());
+        uiScale.store(v > 0.0 ? (float)juce::jlimit(0.35, 1.5, v) : -1.0f);
+    }
+    page.store(juce::jlimit(0, 3, xml->getIntAttribute("page", 0)));
+    selStep.store(juce::jlimit(0, DP_STEPS - 1, xml->getIntAttribute("selStep", 0)));
+    std::vector<dp_layer_data_t> d;
+    if (dataFromBase64(xml->getStringAttribute("layers"), d)) {
+        const juce::ScopedLock sl(stateLock);
+        for (int l = 0; l < DP_LAYERS; l++) *dp_layer_data(engine, l) = d[(size_t)l];
+    }
+    apvts.replaceState(juce::ValueTree::fromXml(*xml));
+}
+
+juce::AudioProcessorEditor *DpProcessor::createEditor() { return new DpEditor(*this); }
+
+juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new DpProcessor(); }
