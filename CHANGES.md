@@ -4,6 +4,11 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.1.1
+<!-- no-announce -->
+New: a Mac installer (.pkg). Double-click it and the VST3, the AU and the standalone app go into the right folders - no copying and no Terminal (xattr) step any more. The first time, macOS asks once: System Settings -> Privacy & Security -> Open Anyway. Under Customize you can leave parts out.
+Based on the installer Adrian Dantas (github.com/adriandantas) built for HYDRATE - thank you!
+
 ## 0.1.0
 - First version: a percussion synthesizer in the spirit of the Moog DFAM and the Behringer EDGE - two VCOs with their decay envelope, 1-2 FM, hard sync, noise or external audio, a ladder filter (low or high pass) with its envelope, the VCA with fast or slow attack, the 8-step sequencer with PITCH and VELOCITY per step, TEMPO, RUN/STOP, TRIGGER, ADVANCE and a patchbay with real cables.
 - The FRANKENSTEIN button: green glass that shimmers. Pressed, it wakes the monster - four layers (each a whole voice with its own sequencer, patch and out), up to 32 steps per layer with its own length, per step a chance, ratchets, micro timing and parameter locks, MORPH from A to B, MUTATE, a wave folder, through-zero FM, the filter morphing LP-BP-HP, DRIVE, the BODY resonator (membrane, plate, bell, tube), a third envelope, a curve for all envelopes, a looping envelope, AGE, a scale per layer and MIDI out.
