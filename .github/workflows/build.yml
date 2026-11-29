@@ -138,6 +138,8 @@ jobs:
           lipo -info "$o/DAMPF.vst3/Contents/MacOS/DAMPF"
           cp README.md $o/
           ditto -c -k --sequesterRsrc --keepParent $o $o.zip
+          # the installer: VST3, AU and app in their folders, no xattr step (packaging/macos/build_pkg.sh)
+          packaging/macos/build_pkg.sh "$o" "$o.pkg"
 
       - name: package (Linux)
         if: runner.os == 'Linux'
@@ -156,7 +158,7 @@ jobs:
         shell: bash
         run: |
           v=$(tr -d ' \r\n' < VERSION 2>/dev/null || true)
-          for f in *-Windows.zip *-macOS.zip *-Linux.tar.gz; do
+          for f in *-Windows.zip *-macOS.zip *-macOS.pkg *-Linux.tar.gz; do
             [ -e "$f" ] || continue
             case "$f" in *-"$v"-*) continue ;; esac
             mv -v "$f" "${f%-*}-$v-${f##*-}"
@@ -168,6 +170,7 @@ jobs:
           path: |
             DAMPF-*.zip
             DAMPF-*.tar.gz
+            DAMPF-*.pkg
 
       - name: release
         if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'release' || github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -176,3 +179,4 @@ jobs:
           files: |
             DAMPF-*.zip
             DAMPF-*.tar.gz
+            DAMPF-*.pkg

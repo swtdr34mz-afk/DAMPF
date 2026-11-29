@@ -3,3 +3,4 @@ tests/demo
 *.o
 build/
 build-render/
+*.pkg
