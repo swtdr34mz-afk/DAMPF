@@ -3,10 +3,10 @@
 
   edit_film.py FILMDIR OUT.mp4 [section ...]      (or: edit_film.py FILMDIR --stills frame ...)
 
-One minute, 32 bars at 128 BPM, 1920x1080 at 30 fps, as the DRUMFRUIT INSECT film: no zooming - fixed framings of
-the real panel, hard cuts on the beat with a short RGB/slice glitch, split screens, a spotlight, the frame kicked by
-every kick, big kinetic type wiped in and glitched out, a thin HUD. The classic first (cyan), then the monster woken
-(green); the BOLT on the drop crackles the picture (ice blue). The end: a quiet card - no explosion.
+30 seconds: eight grooves of two bars at 128 BPM, then the end card. It builds: the classic calm and clean (long
+shots, no glitch), the monster woken with a flash, and from there the cuts get faster and wilder - a cut a beat, half
+a beat, a quarter at the end - as the grooves get crazier. Fixed framings of the real panel (no zooming), split
+screens, a spotlight, big type naming what is heard. The end: a quiet card, no explosion.
 """
 import csv, math, os, subprocess, sys
 import numpy as np
@@ -49,104 +49,63 @@ def S(*rs, **k): return dict(kind="split", rects=rs, **k)
 def F(**k): return dict(kind="full", **k)
 SHOTS = []
 def add(b0, b1, shot): SHOTS.append((b0, b1, shot))
+def stutter(b0, b1, step, shots, **k):
+    n = int(round((b1 - b0) / step))
+    for j in range(n):
+        sh = dict(shots[j % len(shots)])
+        for kk, vv in k.items():
+            sh.setdefault(kk, vv)
+        add(b0 + j * step, b0 + (j + 1) * step, sh)
 
-# bars 0-1: the cold open - a strobe of close framings on the kicks, then the title
-for i, name in enumerate(["vco", "steps", "patch", "frank", "filter", "clock"]):
-    add(i, i + 1, dict(kind="strobe", rect=T[name]))
+# groove 1 (beats 0-8): the classic, calm - long shots, no glitch
+add(0, 3, C(T["vco"], text="THE CLASSIC", sub="2 VCOs · ladder filter · 8 steps", tag="DAMPFHAMMER", glitch=0, spot=385, spotw=70))
+add(3, 5, C(T["steps"], glitch=0))
+add(5, 6, C(T["clock"], glitch=0))
 add(6, 8, dict(kind="title"))
-# bars 2-7: the classic
-add(8, 10, F(text="THE CLASSIC", sub="two VCOs · ladder filter · 8 steps", tag="FRANKENSTEIN: ASLEEP"))
-add(10, 12, C(T["vco"], spot=385, spotw=70))
-add(12, 14, C(T["filter"], text="LADDER FILTER", sub="cutoff · resonance · LP / HP", spot=752, spotw=130))
-add(14, 15, S(pane(395), pane(752), pane(412, 560), pane(622, 560)))
-add(15, 16, C(T["clock"]))
-add(16, 17, C(T["display"]))
-add(17, 19, C(T["steps"], text="8 STEPS", sub="pitch + velocity per step", tag="ACID KOLBEN"))
-add(19, 20, C(T["filter"]))
-add(20, 22, C(T["steps_r"]))
-add(22, 23, S(pane(752), pane(1047), pane(570, 560)))
-add(23, 24, C(T["filter"], glitch=3))
-add(24, 26, C(T["vco"], text="HARD SYNC · 1-2 FM", sub="the VCOs fight", tag="MOTORBLOCK"))
-add(26, 27, C(T["mixer"]))
-add(27, 28, C(T["vco"], glitch=3))
-add(28, 30, C(T["patch"], text="PATCHBAY", sub="real cables · drag & drop", tag="VCO EG > VCF CUTOFF"))
-add(30, 31, C(T["patch_lo"]))
-add(31, 32, C(T["frank"], accent=GREEN))
-# bar 8: it wakes
-add(32, 34, C(T["frank"], text="FRANKENSTEIN MODE", sub="press the green button", accent=GREEN, tag="IT'S ALIVE", flash=1.0, glitch=4))
-add(34, 35, F(flash=0.7, shake=2.5, accent=GREEN))
-add(35, 36, C(T["seam"], accent=GREEN, glitch=3))
-# bars 9-10: four layers
-add(36, 38, C(T["layers"], text="4 LAYERS", sub="4 voices · 4 sequencers · 4 outs", accent=GREEN, tag="POLYMETER"))
-add(38, 39, C(M["right"], accent=GREEN))
-add(39, 40, S(pane(412, 560), pane(622, 560), pane(832, 560), pane(1042, 560), accent=GREEN))
-add(40, 42, F(accent=GREEN))
-add(42, 43, C(T["display"], accent=GREEN))
-add(43, 44, C(T["layers"], accent=GREEN, glitch=3))
-# bar 11: chance and ratchets
-add(44, 46, C(T["step"], text="CHANCE · RATCHETS", sub="per step · up to 32 steps", accent=GREEN, tag="STEP"))
-add(46, 48, C(T["stepsel"], accent=GREEN))
-# bars 12-13: locks
-add(48, 50, C(T["filter"], text="PARAMETER LOCKS", sub="any knob · its own value per step", accent=GREEN, tag="LOCK"))
-add(50, 51, C(T["stepsel"], accent=GREEN))
-add(51, 52, C(T["step"], accent=GREEN))
-add(52, 54, S(pane(645), pane(752), pane(860), accent=GREEN))
-add(54, 55, C(T["display"], accent=GREEN))
-add(55, 56, C(T["filter"], accent=GREEN, glitch=3))
-# bars 14-15: the body
-add(56, 58, C(T["body"], text="BODY", sub="membrane · plate · bell · tube", accent=GREEN, tag="RESONATOR"))
-add(58, 59, C(T["layers"], accent=GREEN))
-add(59, 60, C(T["body"], accent=GREEN))
-add(60, 62, C(M["monster"], accent=GREEN))
-add(62, 64, C(T["body"], accent=GREEN, glitch=3))
-# bars 16-17: fold, TZFM, filter morph
-add(64, 66, C(T["voice"], text="FOLD · TZFM", sub="the wave folded · through-zero FM", accent=GREEN, tag="VOICE +"))
-add(66, 67, C(T["vco"], accent=GREEN))
-add(67, 68, C(T["voice"], accent=GREEN))
-add(68, 70, C(T["voice"], text="LP · BP · HP", sub="the filter morphing · drive", accent=GREEN))
-add(70, 71, S(pane(1680, 460), pane(1850, 460), pane(752), accent=GREEN))
-add(71, 72, C(T["filter"], accent=GREEN, glitch=3))
-# bars 18-19: MORPH
-add(72, 74, C(T["perform"], text="MORPH", sub="from A to B · the whole pattern", accent=GREEN, tag="PERFORM"))
-add(74, 75, C(T["steps"], accent=GREEN))
-add(75, 76, C(T["perform"], accent=GREEN))
-add(76, 78, S(pane(412, 560), pane(1390, 790, 260), pane(832, 560), accent=GREEN))
-add(78, 80, C(T["perform"], accent=GREEN, glitch=3))
-# bars 20-21: MUTATE
-add(80, 82, C(T["perform"], text="MUTATE", sub="the pitches wander by themselves", accent=GREEN, tag="LAYER IV"))
-add(82, 84, C(T["steps_r"], accent=GREEN))
-add(84, 85, C(T["display"], accent=GREEN))
-add(85, 86, C(T["layers"], accent=GREEN))
-add(86, 88, C(T["perform"], accent=GREEN, glitch=3))
-# bars 22-23: AGE - the breakdown
-add(88, 91, C(T["perform"], text="AGE", sub="from clean to attic find", accent=GREEN, tag="BREAKDOWN", top=True))
-add(91, 93, C(T["vco"], accent=GREEN))
-add(93, 94, C(T["env"], accent=GREEN))
-add(94, 95, C(T["filter"], accent=GREEN))
-add(95, 96, C(T["frank"], accent=ICE, glitch=4))
-# bars 24-27: the drop - the BOLT
-drop = [F(flash=1.0, shake=2.5, accent=ICE, tag="BOLT"), C(T["frank"], text="THE BOLT", sub="hold it · let go", accent=ICE),
-        S(pane(412, 560), pane(752), pane(1478), accent=ICE), C(M["right"], accent=ICE),
-        C(T["steps"], accent=ICE), C(T["seam"], accent=ICE), S(pane(1318), pane(1478), pane(1715, 40, 220), accent=ICE), C(T["vco"], accent=ICE),
-        C(T["patch"], accent=ICE), C(T["layers"], accent=ICE), C(M["left"], accent=ICE), C(T["frank"], accent=ICE),
-        F(accent=ICE), C(T["filter"], accent=ICE), C(T["display"], accent=ICE), F(flash=0.6, accent=ICE)]
-for j, sh in enumerate(drop):
-    sh.setdefault("glitch", 2)
-    b0 = 96 + j
-    if j == 1:
-        add(b0, b0 + 1, sh)
-    else:
-        add(b0, b0 + 1, sh)
-# bars 28-29: living cables
-add(112, 114, C(T["patch"], text="LIVING CABLES", sub="amount · slew · sample & hold · comparator", accent=GREEN, tag="EG 3 > VCF CUTOFF"))
-add(114, 115, C(T["patch_lo"], accent=GREEN))
-add(115, 116, S(pane(1318), pane(1398), pane(1478), pane(1558), accent=GREEN))
-add(116, 118, F(accent=GREEN))
-add(118, 119, C(T["vco"], accent=GREEN))
-add(119, 120, C(T["frank"], accent=GREEN, glitch=3))
-# bar 30: it sleeps; bars 30-31: the end card (quiet)
-add(120, 122, C(T["frank"], text="SLEEP TIGHT", sub="the monster sleeps · the classic stays", accent=GREEN))
-add(122, 128, dict(kind="end"))
+# groove 2 (8-16): the classic acid, a cable patched
+add(8, 10, C(T["filter"], text="ACID", sub="ladder filter · resonance", tag="ACID KOLBEN", glitch=0, spot=752, spotw=130))
+add(10, 12, C(T["patch"], text="PATCHBAY", sub="real cables · patch anything", glitch=0))
+add(12, 14, C(T["steps"], glitch=0))
+add(14, 15, C(T["filter"], glitch=1))
+add(15, 16, C(T["frank"], accent=GREEN, glitch=0))
+# groove 3 (16-24): it wakes
+add(16, 18, C(T["frank"], text="FRANKENSTEIN MODE", sub="press the green button", accent=GREEN, tag="IT'S ALIVE", flash=1.0, glitch=3))
+add(18, 19, F(flash=0.6, shake=2.0, accent=GREEN))
+add(19, 20, C(T["seam"], accent=GREEN))
+add(20, 22, C(T["layers"], text="4 LAYERS", sub="4 voices · 4 sequencers · 4 outs", accent=GREEN, tag="TECHNO"))
+add(22, 23, S(pane(412, 560), pane(622, 560), pane(832, 560), pane(1042, 560), accent=GREEN))
+add(23, 24, F(accent=GREEN))
+# groove 4 (24-32): electro - a cut a beat
+add(24, 26, C(T["stepsel"], text="POLYMETER · CHANCE", sub="12 against 16 · every hit a dice roll", accent=GREEN, tag="ELECTRO"))
+for j, r in enumerate([C(T["layers"]), C(T["step"]), S(pane(412, 560), pane(1680, 290, 300), pane(832, 560)), C(T["steps_r"]), C(T["display"]), C(T["filter"])]):
+    r.setdefault("accent", GREEN); r.setdefault("glitch", 1)
+    add(26 + j, 27 + j, r)
+# groove 5 (32-40): halftime dub - the body, MORPH
+add(32, 34, C(T["body"], text="BODY", sub="membrane · plate · bell · tube", accent=GREEN, tag="HALFTIME DUB"))
+add(34, 36, C(T["perform"], text="MORPH", sub="sparse to busy · one fader", accent=GREEN))
+for j, r in enumerate([C(T["steps"]), C(T["perform"]), S(pane(412, 560), pane(1390, 790, 260), pane(832, 560)), F()]):
+    r.setdefault("accent", GREEN); r.setdefault("glitch", 2)
+    add(36 + j, 37 + j, r)
+# groove 6 (40-48): industrial - half-beat cuts
+add(40, 42, C(T["voice"], text="FOLD · TZFM · DRIVE", sub="metal out of nothing", accent=GREEN, tag="INDUSTRIAL"))
+add(42, 43, C(T["vco"], accent=GREEN, glitch=2))
+add(43, 44, C(T["voice"], accent=GREEN, glitch=2))
+stutter(44, 48, 0.5, [C(T["filter"]), C(T["voice"]), C(T["patch"]), C(T["vco"]), C(T["body"]), C(T["frank"]), C(T["steps"]), F(shake=2.0)],
+        accent=GREEN, glitch=2, shake=1.6)
+# groove 7 (48-56): toms - locks, ratchets, MUTATE
+add(48, 50, C(T["filter"], text="LOCKS · RATCHETS", sub="every step its own sound", accent=GREEN, tag="TOMS"))
+add(50, 51, C(T["stepsel"], accent=GREEN, glitch=2))
+add(51, 52, C(T["step"], accent=GREEN, glitch=2))
+add(52, 54, C(T["perform"], text="MUTATE", sub="it writes its own melodies", accent=GREEN))
+stutter(54, 56, 0.5, [C(T["steps"]), C(T["stepsel"]), C(T["layers"]), C(T["display"])], accent=GREEN, glitch=2, flash=0.25, shake=1.8)
+# groove 8 (56-64): all at once - quarter-beat cuts at the end
+add(56, 58, F(text="ONE VST", sub="endless drums · endless grooves", accent=GREEN, tag="ALL AT ONCE", flash=1.0, shake=2.5, glitch=3))
+stutter(58, 60, 0.5, [C(M["right"]), C(T["vco"]), S(pane(1318), pane(1478), pane(1715, 40, 220)), C(T["filter"])], accent=GREEN, glitch=2, shake=2.0)
+add(60, 62, C(M["left"], text="YOU NEED NOTHING ELSE", accent=GREEN, shake=2.0, glitch=2))
+stutter(62, 64, 0.25, [C(T["frank"]), C(T["steps"]), C(T["patch"]), C(T["layers"]), C(T["voice"]), C(T["filter"]), C(T["body"]), F()],
+        accent=GREEN, glitch=2, shake=2.2, flash=0.3)
+# the end (64-68): a quiet card
+add(64, 68, dict(kind="end"))
 SHOTS.sort(key=lambda s: s[0])
 
 # ------------------------------------------------------------------------------------------------ helpers
@@ -422,13 +381,13 @@ def hud(a, f):
         lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(lay)
         fm = font(FONT_MONO, 22)
-        d.text((W - 300, 58), "BAR %02d / 32   128 BPM" % bar, font=fm, fill=(230, 240, 245, 170))
+        d.text((W - 300, 58), "BAR %02d / 16   128 BPM" % min(bar, 16), font=fm, fill=(230, 240, 245, 170))
         d.text((W - 200, H - 70), "swtdr34mz", font=fm, fill=(230, 240, 245, 150))
         _hud.clear()
         _hud[key] = np.asarray(lay).astype(np.float32)
     a = over(a, _hud[key])
     p = int(W * f / NF)
-    a[H - 6:H - 2, :p] = a[H - 6:H - 2, :p] * 0.3 + np.array(GREEN if f / FPB >= 32 else CYAN, np.float32) * 0.7
+    a[H - 6:H - 2, :p] = a[H - 6:H - 2, :p] * 0.3 + np.array(GREEN if f / FPB >= 16 else CYAN, np.float32) * 0.7
     return a
 
 # ------------------------------------------------------------------------------------------------ render
@@ -440,7 +399,7 @@ def render_section(i, f0, f1, path):
     for f in range(f0, f1):
         a = frame(f)
         beat = f / FPB
-        if beat < 120 and beat >= 8:
+        if beat < 64 and beat >= 8:
             a = hud(a, f)
         p.stdin.write(np.clip(a, 0, 255).astype(np.uint8).tobytes())
     p.stdin.close()
@@ -452,7 +411,7 @@ def render_section(i, f0, f1, path):
 if __name__ == "__main__" and STILLS:
     for f in STILL_FRAMES:
         a = frame(f)
-        if 8 <= f / FPB < 120:
+        if 8 <= f / FPB < 64:
             a = hud(a, f)
         Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(os.path.join(FILM, "still_%05d.jpg" % f), quality=90)
         print("still", f)
@@ -461,10 +420,10 @@ if __name__ == "__main__" and STILLS:
 if __name__ == "__main__":
     work = os.path.join(FILM, "sections")
     os.makedirs(work, exist_ok=True)
-    bounds = [int(round(b * 8 * FPB)) for b in range(17)]
+    bounds = [int(round(b * 4 * FPB)) for b in range(18)]
     bounds[-1] = NF
     files = []
-    for i in range(16):
+    for i in range(17):
         path = os.path.join(work, "s%02d.mp4" % i)
         files.append(path)
         if (not ONLY and not os.path.exists(path)) or i in ONLY:
@@ -477,5 +436,5 @@ if __name__ == "__main__":
     subprocess.check_call(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", os.path.join(work, "list.txt"), "-c", "copy", video])
     # the sound: as the plugin played it, brought to YouTube's loudness
     subprocess.check_call(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-i", os.path.join(FILM, "audio.wav"), "-map", "0:v", "-map", "1:a",
-                           "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.0:LRA=9", "-ar", "48000", "-c:a", "aac", "-b:a", "320k", "-shortest", OUT])
+                           "-c:v", "copy", "-af", "acompressor=threshold=0.14:ratio=3:attack=8:release=140:makeup=1.6,loudnorm=I=-14:TP=-1.5:LRA=7,alimiter=limit=0.86:level=false", "-ar", "48000", "-c:a", "aac", "-b:a", "320k", "-shortest", OUT])
     print("done:", OUT)
