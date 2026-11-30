@@ -59,7 +59,8 @@ juce_add_plugin(Dampf
     VST3_CATEGORIES Instrument Drum Synth
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
     LV2URI "https://github.com/swtdr34mz-afk/DAMPF"
-    MICROPHONE_PERMISSION_ENABLED FALSE)
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "DAMPF can play your audio input through its NOISE/EXT channel.")
 
 juce_add_binary_data(DPData SOURCES
     fonts/DejaVuSansCondensed.ttf
