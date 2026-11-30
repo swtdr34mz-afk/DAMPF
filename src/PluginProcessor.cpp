@@ -126,6 +126,11 @@ void DpProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     monoTmp.assign((size_t)juce::jmax(1, samplesPerBlock) * 2, 0.0f);
     std::fill(sent.begin(), sent.end(), -100.0f);
     sendParams(true);
+    /* the standalone app has no DAW to press play: its sequencer runs from the start (RUN / STOP stops it) */
+    if (!startedOnce && wrapperType == wrapperType_Standalone) {
+        startedOnce = true;
+        runRequest.store(1);
+    }
 }
 
 void DpProcessor::sendParams(bool all)

@@ -77,6 +77,7 @@ private:
     std::vector<std::atomic<float> *> raw;
     std::vector<float> sent;
     int program = 0;
+    bool startedOnce = false;              /* (the standalone app: its sequencer runs from the start) */
     juce::CriticalSection stateLock;
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     static BusesProperties buses();
