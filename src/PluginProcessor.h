@@ -9,6 +9,7 @@
 #include <atomic>
 #include "dampf.h"
 #include "presets.h"
+#include "SwtdRemote.h"
 
 class DpProcessor : public juce::AudioProcessor
 {
@@ -71,7 +72,11 @@ public:
     std::atomic<float> level[DP_LAYERS], mutation[DP_LAYERS][DP_STEPS];
     std::atomic<float> bpm{ 120.0f }, awake{ 0.0f }, bolt{ 0.0f };
 
+    /* the phone remote (swtd-remote/): RUN, TRIGGER, the monster, the four layers' main knobs and the presets */
+    swtd::remote::Remote remote{ "DAMPF", juce::Colour(0xff3ef06a), this };
+
 private:
+    void setupRemote();
     dp_t *engine = nullptr;
     std::vector<juce::RangedAudioParameter *> params;
     std::vector<std::atomic<float> *> raw;

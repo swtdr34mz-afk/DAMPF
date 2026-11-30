@@ -69,6 +69,13 @@ VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 for Linux.
 - **Ausgänge:** Main plus vier Layer-Ausgänge; in der DAW einschalten, dann geht der Layer dorthin statt auf Main.
 - **Fenster:** an der Ecke ziehen (bleibt gespeichert); ein Klick auf einen Sektionsnamen zoomt die Sektion heran.
 
+## Handy-Fernbedienung (PHONE)
+
+**PHONE** (neben dem DAMPF-Schriftzug): einschalten, QR-Code mit der Handy-Kamera scannen – Handy und Computer im
+selben WLAN. Das Handy zeigt RUN / STOP, TRIGGER, ADVANCE, PANIC, Tempo und Volume, das Monster (FRANKENSTEIN, BOLT
+gehalten, MORPH als großer Fader, MUTATE, AGE), für jeden der vier Layer die wichtigsten Regler und die Presets (< >).
+Nichts zu installieren; „New link" macht alte Codes ungültig.
+
 ## The engine
 
 - `dsp/dampf.h` — the interface: one `dp_t` per instance (no globals).

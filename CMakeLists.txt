@@ -74,9 +74,10 @@ target_sources(Dampf PRIVATE
     dsp/dampf.c
     dsp/params.c
     dsp/params_data.c
-    dsp/presets.c)
+    dsp/presets.c
+    swtd-remote/SwtdRemote.cpp)
 
-target_include_directories(Dampf PRIVATE dsp src)
+target_include_directories(Dampf PRIVATE dsp src swtd-remote)
 
 target_compile_definitions(Dampf PUBLIC
     JUCE_WEB_BROWSER=0

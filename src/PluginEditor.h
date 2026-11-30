@@ -255,6 +255,7 @@ private:
     void repaintCables();
 
     std::vector<std::unique_ptr<juce::Component>> owned;
+    std::unique_ptr<juce::Component> phone;      /* PHONE: the phone remote's QR code */
     std::vector<Control *> controls;
     std::vector<DataKnob *> dataKnobs;
     std::vector<HwButton *> buttons;

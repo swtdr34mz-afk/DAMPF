@@ -74,6 +74,37 @@ DpProcessor::DpProcessor() : AudioProcessor(buses()), apvts(*this, nullptr, "DAM
     }
     uiScale.store(lastScale());
     loadUserPresets();
+    setupRemote();
+}
+
+/* the phone remote: what a phone on the Wi-Fi gets (the presets are the host's programs: the phone's < >) */
+void DpProcessor::setupRemote()
+{
+    using K = swtd::remote::Kind;
+    remote.addValue("run", "Run / Stop", "PERFORM", K::toggle, [this] { return running.load() ? 1.0f : 0.0f; },
+                    [this](float v) { runRequest = v >= 0.5f ? 1 : 0; });
+    remote.addAction("trigger", "Trigger", "PERFORM", [this] { triggerRequest = 1; }, K::pad);
+    remote.addAction("advance", "Advance", "PERFORM", [this] { advanceRequest = 1; }, K::pad);
+    remote.addAction("panic", "Panic", "PERFORM", [this] { panicRequest = 1; }, K::pad);
+    remote.addParam(paramId(P_TEMPO), "Tempo", "PERFORM");
+    remote.addParam(paramId(P_VOLUME), "Volume", "PERFORM");
+    remote.addParam(paramId(P_FRANK), "Frankenstein", "MONSTER", K::toggle);
+    remote.addValue("bolt", "Bolt", "MONSTER", K::hold, [this] { return params[P_BOLT]->getValue() >= 0.5f ? 1.0f : 0.0f; },
+                    [this](float v) { setValue(P_BOLT, v >= 0.5f ? 1.0f : 0.0f); });
+    remote.addParam(paramId(P_MORPH), "Morph", "MONSTER", K::hfader);
+    remote.addParam(paramId(P_MUTATE), "Mutate", "MONSTER");
+    remote.addParam(paramId(P_AGE), "Age", "MONSTER");
+    for (int l = 0; l < DP_LAYERS; l++) {
+        const juce::String g = "LAYER " + juce::String(l + 1);
+        for (auto [off, label] : { std::pair{ (int)L_CUTOFF, "Cutoff" }, { (int)L_RES, "Resonance" }, { (int)L_VCF_EG, "VCF EG" },
+                                   { (int)L_VCF_DECAY, "VCF Decay" }, { (int)L_VCO_DECAY, "VCO Decay" }, { (int)L_VCA_DECAY, "VCA Decay" },
+                                   { (int)L_FM, "1-2 FM" }, { (int)L_LEVEL, "Level" } })
+            remote.addParam(paramId(P_L(l, off)), label, g);
+    }
+    remote.setStatusGetter([this] {
+        return getProgramName(program) + " - " + juce::String(bpm.load(), 1) + " BPM" + (running.load() ? " - RUNNING" : "");
+    });
+    remote.start();
 }
 
 DpProcessor::~DpProcessor() { dp_free(engine); }
