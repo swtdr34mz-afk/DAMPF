@@ -62,6 +62,7 @@ int main()
         /* the layers' outs: layer II on its own out when that bus is on */
         DpProcessor proc;
         proc.setCurrentProgram(8);
+        proc.setValue(P_SEQ_MODE, SM_TRIGGER);    /* (no DAW here: DAMPF would run on its own clock - only the note) */
         auto layout = proc.getBusesLayout();
         layout.outputBuses.getReference(2) = juce::AudioChannelSet::stereo();
         check(proc.setBusesLayout(layout), "the layer II out switched on");
