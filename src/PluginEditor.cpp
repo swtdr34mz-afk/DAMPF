@@ -1514,12 +1514,21 @@ DpEditor::DpEditor(DpProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     setResizeLimits(dp_ui::Panel::W * 7 / 20, dp_ui::Panel::H * 7 / 20, dp_ui::Panel::W * 3 / 2, dp_ui::Panel::H * 3 / 2);
     ready = true;
     setSize((int)std::lround(dp_ui::Panel::W * s), (int)std::lround(dp_ui::Panel::H * s));
+    addAndMakeVisible(help);
+    help.place(0.91f, 0.032f, 0.013f);
+    tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
+        juce::ignoreUnused(c, pt);
+        swtd::Found f;
+        if (auto *k = dynamic_cast<dp_ui::Control *>(&c)) { int i = k->param(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); }
+        return f;
+    });
 }
 
 DpEditor::~DpEditor() { DpProcessor::rememberScale(proc.uiScale.load()); }
 
 void DpEditor::resized()
 {
+    help.place(0.91f, 0.032f, 0.013f);
     float s = (float)getWidth() / (float)dp_ui::Panel::W;
     zoom.resized();
     if (ready) proc.uiScale.store(s);
