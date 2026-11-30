@@ -10,6 +10,7 @@
 #include "dampf.h"
 #include "presets.h"
 #include "SwtdRemote.h"
+#include "SwtdDrag.h"
 
 class DpProcessor : public juce::AudioProcessor
 {
@@ -71,6 +72,10 @@ public:
     std::atomic<juce::uint32> hits[DP_LAYERS];
     std::atomic<float> level[DP_LAYERS], mutation[DP_LAYERS][DP_STEPS];
     std::atomic<float> bpm{ 120.0f }, awake{ 0.0f }, bolt{ 0.0f };
+
+    /* the sequence as it is, rendered offline (the knobs, the patch, the tempo) for dragging into the DAW: its audio
+     * and its hits as notes, each layer on its own channel (swtd-drag/). On the message thread. */
+    bool dragTake(swtd::drag::Take &t);
 
     /* the phone remote (swtd-remote/): RUN, TRIGGER, the monster, the four layers' main knobs and the presets */
     swtd::remote::Remote remote{ "DAMPF", juce::Colour(0xff3ef06a), this };

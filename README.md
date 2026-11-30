@@ -62,12 +62,20 @@ VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 for Linux.
 
 - **Regler:** ziehen (Shift: fein), Doppelklick: Grundwert, Mausrad. **Rechtsklick:** das Menü der DAW (MIDI Learn,
   Automation …). CC 74 verschiebt den Cutoff um die Reglerstellung herum.
+- **Tooltips:** mit der Maus über einem Regler stehen bleiben: sein Name und eine Zeile, was er tut. Das **?** öffnet das Handbuch und schaltet die Tooltips aus und wieder an (für alle swtdr34mz-Plugins).
 - **Display:** ein Klick öffnet die Presets (Classic, Monster, deine eigenen) und *Save as …*
   (`Dokumente/DAMPF/Presets`).
 - **MIDI:** Noten 36–39 (C1–D#1) spielen die Layer I–IV (im TRIGGER-Modus: ein Step weiter und spielen), alle anderen
   Noten spielen Layer I in der Tonhöhe (C3 = Step-Tonhöhe 0).
 - **Ausgänge:** Main plus vier Layer-Ausgänge; in der DAW einschalten, dann geht der Layer dorthin statt auf Main.
 - **Fenster:** an der Ecke ziehen (bleibt gespeichert); ein Klick auf einen Sektionsnamen zoomt die Sektion heran.
+
+## Sequenz in die DAW ziehen (WAV / MIDI)
+
+Neben PHONE sitzen zwei Tasten, **WAV** und **MIDI**. Anfassen und auf eine Spur ziehen (oder auf den Schreibtisch):
+WAV ist die Sequenz, wie sie gerade klingt (Regler, Patch, Tempo; mit wachem Monster alle vier Layer, ein ganzer
+Durchlauf ihrer Längen zusammen), nahtlos loopbar; MIDI sind ihre Schläge als Noten in ihrer Tonhöhe, jeder Layer auf
+seinem Kanal. Jeder Drag ist eine neue Datei im Musik-Ordner unter DAMPF/Drags.
 
 ## Handy-Fernbedienung (PHONE)
 

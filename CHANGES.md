@@ -4,9 +4,16 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
-## 0.2.1
+## 0.4.1
 <!-- no-announce -->
 Fix: the phone remote connects at once - a phone browser's spare connections no longer hold it up, so no more scanning the QR code twice. The PHONE panel now says that Windows and the phone each ask once about network access.
+
+## 0.4.0
+New: TOOLTIPS. Hold the mouse over any knob, fader or button: its name and one line on what it does (the same words as in the new manual). New: the ? button: it opens the manual, and switches the tooltips off and on again (for all swtdr34mz plugins at once).
+
+## 0.3.0
+New: drag the sequence into your DAW. Beside PHONE are two keys, WAV and MIDI: grab one and drop it on a track. WAV is the sequence as you hear it (the knobs, the patch, the tempo; awake: all four layers, one full pass of their lengths together), seamless when looped; MIDI is its hits as notes at their pitch, each layer on its own channel
+The dragged files are kept in your Music folder under DAMPF/Drags
 
 ## 0.2.0
 New: PHONE REMOTE. Click PHONE beside the DAMPF name, switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets RUN / STOP, TRIGGER, ADVANCE, PANIC, the monster (FRANKENSTEIN, BOLT held, MORPH as a big fader, MUTATE, AGE), the main knobs of all four layers and the presets - nothing to install. Windows may ask once about network access: allow it for private networks.

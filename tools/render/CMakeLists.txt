@@ -27,13 +27,13 @@ set(DP_DEFS
 
 juce_add_console_app(dp_render PRODUCT_NAME "dp_render")
 target_sources(dp_render PRIVATE render.cpp ${DP_SOURCES})
-target_include_directories(dp_render PRIVATE ${R}/dsp ${R}/src ${R}/swtd-remote)
+target_include_directories(dp_render PRIVATE ${R}/dsp ${R}/src ${R}/swtd-remote ${R}/swtd-drag)
 target_compile_definitions(dp_render PRIVATE ${DP_DEFS})
 target_link_libraries(dp_render PRIVATE DPRenderData juce::juce_audio_utils juce::juce_recommended_config_flags)
 
 # the window's size kept, the layers' data and the patch saved with the project, the outs, the MIDI (ui_test.cpp)
 juce_add_console_app(dp_ui_test PRODUCT_NAME "dp_ui_test")
 target_sources(dp_ui_test PRIVATE ui_test.cpp ${DP_SOURCES})
-target_include_directories(dp_ui_test PRIVATE ${R}/dsp ${R}/src ${R}/swtd-remote)
+target_include_directories(dp_ui_test PRIVATE ${R}/dsp ${R}/src ${R}/swtd-remote ${R}/swtd-drag)
 target_compile_definitions(dp_ui_test PRIVATE ${DP_DEFS})
 target_link_libraries(dp_ui_test PRIVATE DPRenderData juce::juce_audio_utils juce::juce_recommended_config_flags)

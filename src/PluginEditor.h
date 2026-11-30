@@ -7,6 +7,7 @@
  * editor and the performance controls. Asleep, the monster's parts lie dark; awake, they light up.
  * Drawn at 2080 x 1160 and scaled to the window. */
 #pragma once
+#include "TipsText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 
@@ -256,6 +257,7 @@ private:
 
     std::vector<std::unique_ptr<juce::Component>> owned;
     std::unique_ptr<juce::Component> phone;      /* PHONE: the phone remote's QR code */
+    std::unique_ptr<swtd::drag::Key> dragWav, dragMidi;   /* the sequence dragged out into the DAW */
     std::vector<Control *> controls;
     std::vector<DataKnob *> dataKnobs;
     std::vector<HwButton *> buttons;
@@ -298,5 +300,8 @@ private:
     dp_ui::Panel panel;
     szoom::Driver zoom{ *this, panel, (float)dp_ui::Panel::W, (float)dp_ui::Panel::H, juce::Colour(0xff58ff7a), juce::Colour(0xffe9e8e2) };
     bool ready = false;
+    /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
+    swtd::Tips tips { this, "dampf", kTips };
+    swtd::HelpButton help { "dampf" };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DpEditor)
 };
