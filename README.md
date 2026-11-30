@@ -62,6 +62,7 @@ VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 for Linux.
 
 - **Regler:** ziehen (Shift: fein), Doppelklick: Grundwert, Mausrad. **Rechtsklick:** das Menü der DAW (MIDI Learn,
   Automation …). CC 74 verschiebt den Cutoff um die Reglerstellung herum.
+- **Tooltips:** mit der Maus über einem Regler stehen bleiben: sein Name und eine Zeile, was er tut. Das **?** öffnet das Handbuch und schaltet die Tooltips aus und wieder an (für alle swtdr34mz-Plugins).
 - **Display:** ein Klick öffnet die Presets (Classic, Monster, deine eigenen) und *Save as …*
   (`Dokumente/DAMPF/Presets`).
 - **MIDI:** Noten 36–39 (C1–D#1) spielen die Layer I–IV (im TRIGGER-Modus: ein Step weiter und spielen), alle anderen
