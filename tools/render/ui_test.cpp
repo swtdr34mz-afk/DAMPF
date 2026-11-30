@@ -62,6 +62,10 @@ int main()
         /* the layers' outs: layer II on its own out when that bus is on */
         DpProcessor proc;
         proc.setCurrentProgram(8);
+        struct Stopped : juce::AudioPlayHead {     /* (a DAW standing still: only the note plays) */
+            juce::Optional<PositionInfo> getPosition() const override { PositionInfo p; p.setBpm(120.0); p.setIsPlaying(false); p.setPpqPosition(0.0); return p; }
+        } stopped;
+        proc.setPlayHead(&stopped);
         auto layout = proc.getBusesLayout();
         layout.outputBuses.getReference(2) = juce::AudioChannelSet::stereo();
         check(proc.setBusesLayout(layout), "the layer II out switched on");
