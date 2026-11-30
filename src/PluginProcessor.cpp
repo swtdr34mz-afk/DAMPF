@@ -212,13 +212,28 @@ void DpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     sendParams(false);
     dp_offline(engine, isNonRealtime() ? 1 : 0);
     {
-        float hb = 0.0f; double ppq = 0.0; bool playing = false;
+        /* the DAW's transport. Not every DAW tells a plugin all of it: with no transport at all, DAMPF runs on its own
+           clock as the standalone app does (RUN / STOP stops it); playing without a position, the position is counted
+           here from the DAW's tempo (or TEMPO's) */
+        float hb = 0.0f; double ppq = 0.0; bool playing = false, havePos = false, havePpq = false;
         if (auto *ph = getPlayHead())
             if (auto pos = ph->getPosition()) {
+                havePos = true;
                 if (auto b = pos->getBpm()) hb = (float)*b;
-                if (auto q = pos->getPpqPosition()) ppq = *q;
+                if (auto q = pos->getPpqPosition()) { ppq = *q; havePpq = true; }
                 playing = pos->getIsPlaying();
             }
+        if (!havePos && !startedOnce) {
+            startedOnce = true;
+            runRequest.store(1);
+        }
+        if (playing && hb <= 1.0f) hb = dp_tempo_bpm(raw[(size_t)P_TEMPO]->load());
+        if (playing && !havePpq) {
+            if (!hostWasPlaying) ownPpq = 0.0;
+            ppq = ownPpq;
+            ownPpq += (double)n * (double)hb / 60.0 / rate;
+        }
+        hostWasPlaying = playing;
         dp_transport(engine, hb, ppq, playing ? 1 : 0);
     }
     if (int r = runRequest.exchange(-1); r >= 0) dp_run(engine, r);

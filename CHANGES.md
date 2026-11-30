@@ -8,6 +8,9 @@ downloads are built into it, and the website and the Discord post follow.
 New: PHONE REMOTE. Click PHONE beside the DAMPF name, switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets RUN / STOP, TRIGGER, ADVANCE, PANIC, the monster (FRANKENSTEIN, BOLT held, MORPH as a big fader, MUTATE, AGE), the main knobs of all four layers and the presets - nothing to install. Windows may ask once about network access: allow it for private networks.
 New: your own phone page: tap EDIT on the phone to choose what is on it - hide controls, add any other control of the plugin, move and rename them, pick knob, fader or list and make your own tabs. Saved on this computer; DEFAULT brings the original page back.
 
+## 0.1.3
+- Fix: no sound in DAWs that tell a plugin little or nothing about their transport (heard on the Mac, AU and VST3). With no transport at all DAMPF now runs on its own clock, as the standalone app does (RUN / STOP stops it); a DAW that plays but gives no song position now moves the sequencer on from its tempo instead of holding it on step 1.
+
 ## 0.1.2
 - Fix for the Mac (no sound in the standalone app): the app now starts its sequencer by itself - there is no DAW to press play - and asks once for the microphone, as newer macOS versions require for an app with an audio input (DAMPF's NOISE/EXT channel). If you say no, DAMPF still plays; only EXT stays silent.
 
