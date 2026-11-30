@@ -520,6 +520,19 @@ Panel::Panel(DpProcessor &p) : proc(p)
     phone = proc.remote.makeButton(juce::Colour(0xffdcdcd8), juce::Colour(0xff26272a));
     phone->setBounds(336, 1030, 104, 30);
     addAndMakeVisible(*phone);
+    /* WAV / MIDI beside PHONE: pressed they render the sequence, dragged it goes into the DAW (swtd-drag/) */
+    auto make = [this](swtd::drag::Take &t) { return proc.dragTake(t); };
+    dragWav = std::make_unique<swtd::drag::Key>(swtd::drag::Key::WAV, "DAMPF", make);
+    dragMidi = std::make_unique<swtd::drag::Key>(swtd::drag::Key::MIDI, "DAMPF", make);
+    for (auto *k : { dragWav.get(), dragMidi.get() }) {
+        k->body = juce::Colour(0xff34363a);
+        k->text = juce::Colour(0xffdcdcd8);
+        k->lit = juce::Colour(0xff58ff7a);
+        k->fontFn = [](float h) { return Fonts::get().heavy(h); };
+        addAndMakeVisible(*k);
+    }
+    dragWav->setBounds(452, 1030, 78, 30);
+    dragMidi->setBounds(538, 1030, 78, 30);
     wasAwake = awake();
     shownAwake = awake() ? 1.0f : 0.0f;
     startTimerHz(30);
@@ -1145,7 +1158,7 @@ void Panel::paintBackground(juce::Graphics &g)
         g.drawText("DAMPF", juce::Rectangle<float>(110, 1020, 330, 70), juce::Justification::centredLeft);
         g.setFont(F.heavy(17.0f)); g.setColour(INK.withAlpha(0.9f));
         g.drawText("PERCUSSION SYNTHESIZER", juce::Rectangle<float>(114, 1088, 400, 22), juce::Justification::centredLeft);
-        g.setColour(INK.withAlpha(0.55f)); g.drawLine(450, 1056, 1180, 1056, 1.2f);
+        g.setColour(INK.withAlpha(0.55f)); g.drawLine(630, 1056, 1180, 1056, 1.2f);   /* (after PHONE, WAV and MIDI) */
         g.setFont(F.label(14.0f)); g.setColour(INK.withAlpha(0.75f));
         g.drawText("TWO VCOs  -  LADDER FILTER  -  8-STEP SEQUENCER  -  PATCHBAY", juce::Rectangle<float>(450, 1064, 730, 20), juce::Justification::centredRight);
         g.setFont(F.label(13.0f)); g.setColour(INK.withAlpha(0.5f));

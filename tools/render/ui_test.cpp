@@ -101,6 +101,23 @@ int main()
         }
         check(notes > 20 && offs > 10 && ch3, "the MIDI out: the layers' hits as notes, layer III on channel 3, with their ends");
     }
+    {
+        /* the sequence dragged out: classic (8 steps) and the monster awake; audio exactly a pass long, not silent; the notes */
+        for (int monster = 0; monster < 2; monster++) {
+            DpProcessor proc;
+            proc.setPlayConfigDetails(0, 2, 48000.0, 512);
+            proc.prepareToPlay(48000.0, 512);
+            proc.setValue(P_FRANK, (float)monster);
+            swtd::drag::Take t;
+            bool ok = proc.dragTake(t);
+            float pk = t.audio.getMagnitude(0, t.audio.getNumSamples());
+            const double want = t.beats * 60.0 / t.bpm * 48000.0;
+            bool files = swtd::drag::writeWav(juce::File("/tmp/dp-drag.wav"), t) && swtd::drag::writeMidi(juce::File("/tmp/dp-drag.mid"), t);
+            std::printf("  drag: %s, %.2f beats at %.0f bpm, peak %.2f, %d notes\n", t.name.toRawUTF8(), t.beats, t.bpm, pk, (int)t.notes.size());
+            check(ok && files && pk > 0.05f && !t.notes.empty() && std::abs(t.audio.getNumSamples() - want) <= 1.0,
+                  monster ? "dragged out (the monster): a pass of audio and its notes" : "dragged out (classic): a pass of audio and its notes");
+        }
+    }
     std::printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;
 }

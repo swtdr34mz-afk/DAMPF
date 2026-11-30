@@ -69,6 +69,13 @@ VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 for Linux.
 - **Ausgänge:** Main plus vier Layer-Ausgänge; in der DAW einschalten, dann geht der Layer dorthin statt auf Main.
 - **Fenster:** an der Ecke ziehen (bleibt gespeichert); ein Klick auf einen Sektionsnamen zoomt die Sektion heran.
 
+## Sequenz in die DAW ziehen (WAV / MIDI)
+
+Neben PHONE sitzen zwei Tasten, **WAV** und **MIDI**. Anfassen und auf eine Spur ziehen (oder auf den Schreibtisch):
+WAV ist die Sequenz, wie sie gerade klingt (Regler, Patch, Tempo; mit wachem Monster alle vier Layer, ein ganzer
+Durchlauf ihrer Längen zusammen), nahtlos loopbar; MIDI sind ihre Schläge als Noten in ihrer Tonhöhe, jeder Layer auf
+seinem Kanal. Jeder Drag ist eine neue Datei im Musik-Ordner unter DAMPF/Drags.
+
 ## Handy-Fernbedienung (PHONE)
 
 **PHONE** (neben dem DAMPF-Schriftzug): einschalten, QR-Code mit der Handy-Kamera scannen – Handy und Computer im

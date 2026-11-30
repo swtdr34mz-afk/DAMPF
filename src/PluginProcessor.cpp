@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (DAMPF) */
 #include "PluginProcessor.h"
+#include <numeric>
 #include "PluginEditor.h"
 #include <cmath>
 
@@ -295,6 +296,70 @@ void DpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
         level[k].store(dp_level(engine, k));
         for (int s = 0; s < DP_STEPS; s++) mutation[k][s].store(dp_mutation(engine, k, s));
     }
+}
+
+bool DpProcessor::dragTake(swtd::drag::Take &t)
+{
+    t.sampleRate = rate > 8000.0 ? rate : 48000.0;
+    dp_t *e = dp_new((float)t.sampleRate);
+    if (!e) return false;
+    for (int i = 0; i < DP_NPARAM; i++) dp_param(e, i, value(i));
+    dp_param(e, P_SEQ_MODE, (float)SM_DAW);
+    dp_param(e, P_BOLT, 0.0f);
+    {
+        const juce::ScopedLock sl(stateLock);
+        for (int l = 0; l < DP_LAYERS; l++) *dp_layer_data(e, l) = *dp_layer_data(engine, l);
+    }
+    dp_offline(e, 1);
+    dp_log_all(e, 1);
+    /* the tempo: the DAW's (as last seen), or TEMPO's */
+    double tempo = bpm.load();
+    if (tempo < 20.0 || tempo > 400.0) tempo = dp_tempo_bpm(value(P_TEMPO));
+    t.bpm = tempo;
+    /* one pass: the layers' lengths together (the smallest length all of them fit, up to 16 bars; else the longest) */
+    static const double DIVQ[6] = { 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125 };
+    const double stepQ = DIVQ[juce::jlimit(0, 5, (int)std::lround(value(P_CLOCK_DIV)))];
+    long long steps = 1;
+    int longest = 1;
+    for (int l = 0; l < DP_LAYERS; l++)
+        if (dp_layer_active(e, l)) {
+            int n = std::max(1, dp_length(e, l));
+            longest = std::max(longest, n);
+            steps = steps / std::gcd(steps, (long long)n) * n;
+        }
+    if ((double)steps * stepQ > 64.0) steps = longest;
+    t.beats = (double)steps * stepQ;
+    t.name = getProgramName(program);
+    t.channel = 1;
+    std::vector<float> ext(512, 0.0f);
+    std::vector<dp_event_t> evs(256);
+    const double spb = tempo / 60.0 / t.sampleRate;
+    double ppq = 0.0;
+    long long at = 0;
+    const long long len = (long long)std::lround(t.beats * 60.0 / tempo * t.sampleRate);
+    swtd::drag::renderLoop(t, [&](float *L, float *R, int n) {
+        dp_transport(e, (float)tempo, ppq, 1);
+        float *al[DP_LAYERS] = {}, *ar[DP_LAYERS] = {};
+        std::fill(L, L + n, 0.0f);
+        std::fill(R, R + n, 0.0f);
+        dp_render(e, ext.data(), L, R, al, ar, n);
+        int k = dp_take_events(e, evs.data(), (int)evs.size());
+        for (int i = 0; i < k; i++) {
+            long long when = at + evs[(size_t)i].offset;
+            if (when < len || when >= 2 * len) continue;
+            swtd::drag::Note nt;
+            nt.beat = (double)(when - len) * spb;
+            nt.note = evs[(size_t)i].note;
+            nt.vel = juce::jlimit(1, 127, (int)std::lround(evs[(size_t)i].velocity * 127.0f));
+            nt.len = std::max(0.02, (double)evs[(size_t)i].length * tempo / 60.0);
+            nt.channel = evs[(size_t)i].layer + 1;
+            t.notes.push_back(nt);
+        }
+        ppq += n * spb;
+        at += n;
+    });
+    dp_free(e);
+    return true;
 }
 
 /* the monster's hits as notes: channel = its layer */

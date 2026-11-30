@@ -149,6 +149,7 @@ struct dp_s {
     float cc74;
     uint32_t rng;
     int offline;
+    int logAll;                          /* every hit as an event (the pattern dragged out as MIDI) */
     float humPh, hiss;
     dp_event_t out[MAXOUT]; int nout, pos;
 };
@@ -196,6 +197,7 @@ dp_t *dp_new(float sr)
 void dp_free(dp_t *e) { free(e); }
 void dp_set_rate(dp_t *e, float sr) { e->sr = sr > 1000.0f ? sr : 44100.0f; }
 void dp_offline(dp_t *e, int on) { e->offline = on; }
+void dp_log_all(dp_t *e, int on) { e->logAll = on ? 1 : 0; }
 dp_layer_data_t *dp_layer_data(dp_t *e, int l) { return l >= 0 && l < DP_LAYERS ? &e->data[l] : 0; }
 
 void dp_param(dp_t *e, int p, float v)
@@ -225,7 +227,7 @@ float dp_get(const dp_t *e, int p)
 /* ------------------------------------------------------------------------------- the MIDI out --- */
 static void emit(dp_t *e, int layer, int note, float vel, float len)
 {
-    if (e->nout >= MAXOUT || !monster(e) || e->g[P_MIDI_OUT] < 0.5f) return;
+    if (e->nout >= MAXOUT || (!e->logAll && (!monster(e) || e->g[P_MIDI_OUT] < 0.5f))) return;
     dp_event_t *o = &e->out[e->nout++];
     o->offset = e->pos; o->layer = layer; o->note = note < 0 ? 0 : note > 127 ? 127 : note;
     o->velocity = clampf(vel, 0.01f, 1.0f); o->length = len;
