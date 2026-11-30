@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.1.3
+- Fix: no sound in DAWs that tell a plugin little or nothing about their transport (heard on the Mac, AU and VST3). With no transport at all DAMPF now runs on its own clock, as the standalone app does (RUN / STOP stops it); a DAW that plays but gives no song position now moves the sequencer on from its tempo instead of holding it on step 1.
+
 ## 0.1.2
 - Fix for the Mac (no sound in the standalone app): the app now starts its sequencer by itself - there is no DAW to press play - and asks once for the microphone, as newer macOS versions require for an app with an audio input (DAMPF's NOISE/EXT channel). If you say no, DAMPF still plays; only EXT stays silent.
 
