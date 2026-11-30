@@ -517,6 +517,9 @@ Panel::Panel(DpProcessor &p) : proc(p)
     setSize(W, H);
     for (int l = 0; l < DP_LAYERS; l++) lastHits[l] = proc.hits[l].load();
     build();
+    phone = proc.remote.makeButton(juce::Colour(0xffdcdcd8), juce::Colour(0xff26272a));
+    phone->setBounds(336, 1030, 104, 30);
+    addAndMakeVisible(*phone);
     wasAwake = awake();
     shownAwake = awake() ? 1.0f : 0.0f;
     startTimerHz(30);
