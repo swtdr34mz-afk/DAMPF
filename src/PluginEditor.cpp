@@ -736,8 +736,8 @@ void Panel::build()
             return extra ? 0.3f : 0.0f;
         };
     }
-    print("STEP", { 352, Y_SEL - 8, 50, 16 }, 13.0f, true, true, juce::Justification::centredLeft);
-    print("PAGE", { 352, Y_PAGE - 8, 50, 16 }, 13.0f, true, true, juce::Justification::centredLeft);
+    print("STEP", { 352, Y_SEL - 8, 44, 16 }, 10.5f, true, true, juce::Justification::centredLeft);
+    print("PAGE", { 352, Y_PAGE - 8, 44, 16 }, 10.5f, true, true, juce::Justification::centredLeft);
     const char *pn[4] = { "1 - 8", "9 - 16", "17 - 24", "25 - 32" };
     for (int k = 0; k < 4; k++) {
         P2 c(sx(0.5f + 2.0f * (float)k), Y_PAGE);
@@ -1092,9 +1092,25 @@ void Panel::paintBackground(juce::Graphics &g)
     }
     /* the print */
     for (auto &p : prints) {
-        g.setFont(p.bold ? F.heavy(p.h) : F.label(p.h));
+        /* (printed a size up: readable on a 1080p screen, the window at ~76 %; the box grows away from its anchored
+           edge, so the print stays where it was) */
+        const float h = p.h < 16.0f ? p.h * 1.3f : p.h, grow = (h - p.h) * 2.2f;
+        auto r = p.r;
+        if (p.j.testFlags(juce::Justification::horizontallyCentred)) {
+            /* (no wider than the room to its neighbours on the same line) */
+            float w = r.getWidth();
+            for (auto &o : prints)
+                if (&o != &p && o.j.testFlags(juce::Justification::horizontallyCentred) && std::abs(o.r.getY() - p.r.getY()) < 6.0f
+                    && std::abs(o.r.getCentreX() - p.r.getCentreX()) > 1.0f)
+                    w = juce::jmin(w, std::abs(o.r.getCentreX() - p.r.getCentreX()) - 6.0f);
+            r = r.withSizeKeepingCentre(juce::jmax(24.0f, w), r.getHeight());
+        }
+        if (p.j.testFlags(juce::Justification::top)) r.setHeight(r.getHeight() + grow);
+        else if (p.j.testFlags(juce::Justification::bottom)) r.setTop(r.getY() - grow);
+        else r = r.withSizeKeepingCentre(r.getWidth(), r.getHeight() + grow);
+        g.setFont(p.bold ? F.heavy(h) : F.label(h));
         g.setColour(ink(p.monster, 0.86f + 0.14f * rnd.nextFloat()));
-        g.drawFittedText(p.text, p.r.toNearestInt(), p.j, 2, 0.85f);
+        g.drawFittedText(p.text, r.toNearestInt(), p.j, 2, 0.8f);
     }
     /* where the cables go in and out all day: the plugs' metal tips have scratched the gunmetal round each jack - arcs
        where a plug slid round looking for the hole, short scrapes outward, the paint polished bright near the nut;
