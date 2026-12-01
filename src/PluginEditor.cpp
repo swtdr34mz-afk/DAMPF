@@ -1532,6 +1532,7 @@ DpEditor::DpEditor(DpProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     setSize((int)std::lround(dp_ui::Panel::W * s), (int)std::lround(dp_ui::Panel::H * s));
     addAndMakeVisible(help);
     help.place(0.91f, 0.032f, 0.013f);
+    swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
         swtd::Found f;
