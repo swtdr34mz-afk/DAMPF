@@ -59,7 +59,7 @@ int main()
         check(!cable, "  and the next one takes it away");
     }
     {
-        /* the layers' outs: layer II on its own out when that bus is on */
+        /* the layers' outs: layer II's copy on its own out when that bus is on, and the main out still has it (Logic switches every bus on) */
         DpProcessor proc;
         proc.setCurrentProgram(8);
         struct Stopped : juce::AudioPlayHead {     /* (a DAW standing still: only the note plays) */
@@ -81,7 +81,7 @@ int main()
             l2 = std::max(l2, buf.getMagnitude(2, 0, 512));   /* (layer I's out is off: layer II's are channels 2 and 3) */
             mainPk = std::max(mainPk, buf.getMagnitude(0, 0, 512));
         }
-        check(l2 > 0.02f && mainPk < 1e-4f, "note 37 plays layer II on its own out, not on the main one");
+        check(l2 > 0.02f && mainPk > 0.02f, "note 37 plays layer II on its own out and on the main one");
     }
     {
         /* the MIDI out: the awake monster's hits as notes, channel = layer */

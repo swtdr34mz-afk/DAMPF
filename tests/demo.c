@@ -142,7 +142,7 @@ int main(void)
         stats_t s = render(e, 2.0f, 0, 0, 1);
         snprintf(t, sizeof t, "awake: four layers on their own outs (%.3f %.3f %.3f %.3f)", s.aux[0], s.aux[1], s.aux[2], s.aux[3]);
         check(s.aux[0] > 0.005 && s.aux[1] > 0.005 && s.aux[2] > 0.002 && s.aux[3] > 0.005, t);
-        check(s.rms < 0.01, "  (and then not on the main out)");
+        check(s.rms > 0.01, "  (and the main out still has them all: a DAW may switch every out on)");
         /* polymeter: layer 4 runs in 12 */
         int max3 = 0; for (int i = 0; i < 60; i++) { render(e, 0.03f, 0, 0, 0); if (dp_step(e, 3) > max3) max3 = dp_step(e, 3); }
         check(max3 == 11, "awake: each layer its own length (12 steps)");
