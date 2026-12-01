@@ -719,8 +719,10 @@ void dp_render(dp_t *e, const float *ext, float *mainL, float *mainR, float *con
             float a = fabsf(o);
             L->meter = a > L->meter ? a : L->meter * 0.9997f;
             float ol = o * L->panL * 1.4142f, orr = o * L->panR * 1.4142f;
+            /* (a layer out carries a copy: the main mix always has every layer, since some DAWs - Logic, on the Mac -
+               switch every bus on, though only the main one is heard) */
             if (auxL && auxL[l] && auxR && auxR[l]) { auxL[l][i] = ol; auxR[l][i] = orr; }
-            else { sl += ol; sr2 += orr; }
+            sl += ol; sr2 += orr;
         }
         /* the age: hiss and a little mains hum, when it is old */
         if (m && e->g[P_AGE] > 0.3f) {
