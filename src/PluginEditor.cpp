@@ -945,6 +945,7 @@ void Panel::updateDisplay()
 
 void Panel::timerCallback()
 {
+    if (int p = watch.poll(proc); p >= 0 && p < DP_NPARAM) touched(p);
     auto now = Panel::now();
     for (int l = 0; l < DP_LAYERS; l++) {
         auto h = proc.hits[l].load();
