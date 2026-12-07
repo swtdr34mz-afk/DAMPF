@@ -351,6 +351,52 @@ int main(void)
         check(s < 2.0, t);
         dp_free(e);
     }
+    /* clicks: every knob jumped while sound plays (each one up and down from its default). Measured as the hiss of
+       the change (the 2nd difference's energy in 1.3 ms windows) in its first 15 ms against the sound's usual (the
+       brighter of before and after, or a quarter of the loudest window before or after) - a click stands out */
+    {
+        static float kl_[8000], kr_[8000], ki_[64], kj_[64];
+        float worst = 0.0f;
+        char worstWhat[64] = "";
+        int nanAt = -1;
+        for (int p = 0; p < DP_NPARAM; p++) {
+            if (0) continue;
+            for (int dir = 0; dir < 2; dir++) {
+                const float mx = dp_param_max(p), def = dp_param_info(p)->def, to = dir ? (def > mx / 2 ? 0.0f : mx) : (def > mx / 2 ? mx * 0.2f : mx * 0.8f);
+                dp_t *k_ = dp_new(48000.0f);
+                for (int i = 0; i < DP_NPARAM; i++) dp_param(k_, i, dp_param_info(i)->def);
+                { char n_[64]; for (int i = 0; i < DP_NPARAM; i++) { dp_param_name(i, n_, 64); if (strstr(n_, "VCA DECAY") || strstr(n_, "VCF DECAY")) dp_param(k_, i, 0.95f); } }
+                long ph_ = 0; (void)ph_; (void)ki_; (void)kj_;
+                int at = 0;
+                #define GO(n_) for (int k = 0; k < (n_); k += 64) { int m = (n_) - k < 64 ? (n_) - k : 64; dp_render(k_, 0, kl_ + at, kr_ + at, 0, 0, m); at += m; }
+                GO(1000); at = 0;
+                dp_trigger(k_, -1, 1);
+                GO(3008); at = 0;
+                GO(1792);
+                dp_param(k_, p, to);
+                GO(4800);
+                #undef GO
+                #define HF(w_) ({ double s_ = 0; for (int i_ = ((w_) * 64 > 2 ? (w_) * 64 : 2); i_ < ((w_) + 1) * 64; i_++) { float a_ = kl_[i_] - 2 * kl_[i_ - 1] + kl_[i_ - 2], b_ = kr_[i_] - 2 * kr_[i_ - 1] + kr_[i_ - 2]; s_ += a_ * a_ + b_ * b_; } s_; })
+                double bef[28], aft[38], burst = 0;
+                for (int q = 0; q < 28; q++) bef[q] = HF(q);
+                for (int q = 28; q < 40; q++) if (HF(q) > burst) burst = HF(q);
+                for (int q = 50; q < 88; q++) aft[q - 50] = HF(q);
+                #undef HF
+                for (int i = 0; i < 28; i++) for (int j = i + 1; j < 28; j++) if (bef[j] < bef[i]) { double t = bef[i]; bef[i] = bef[j]; bef[j] = t; }
+                for (int i = 0; i < 38; i++) for (int j = i + 1; j < 38; j++) if (aft[j] < aft[i]) { double t = aft[i]; aft[i] = aft[j]; aft[j] = t; }
+                double usual = (bef[14] > aft[19] ? bef[14] : aft[19]) + 1e-9;
+                if (bef[27] / 4 > usual) usual = bef[27] / 4;
+                if (aft[37] / 4 > usual) usual = aft[37] / 4;
+                float ratio = (float)(burst / usual);
+                for (int i = 0; i < 6592; i++) if (!isfinite(kl_[i]) || !isfinite(kr_[i])) nanAt = p;
+                if (ratio > worst) { worst = ratio; snprintf(worstWhat, sizeof worstWhat, "%s%s", dp_param_info(p)->name, dir ? " (all the way)" : ""); }
+                dp_free(k_);
+            }
+        }
+        printf("  clicks: worst %s %.1f x the sound's usual hiss\n", worstWhat, worst);
+        if (worst >= 25.0f) { printf("FAIL: a click: %s, %.1f x the sound's usual hiss\n", worstWhat, worst); fails++; }
+        if (nanAt >= 0) { printf("FAIL: click test: NaN (parameter %d)\n", nanAt); fails++; }
+    }
     printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;
 }
