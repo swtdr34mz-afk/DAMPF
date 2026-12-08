@@ -165,6 +165,7 @@ float dp_bpm(const dp_t *e);
 void dp_advance(dp_t *e, int layer);                 /* a step on and a hit (-1: every active layer) */
 void dp_trigger(dp_t *e, int layer, float velocity); /* a hit at the step it is on (-1: every active layer); velocity < 0: the step's */
 void dp_note(dp_t *e, int note, float velocity);     /* the MIDI in: 36..39 the layers (TRIGGER mode: advance), others: layer 1 played at that pitch */
+void dp_outs(dp_t *e, int split);                    /* OUTS: 0 MIX (own outputs silent), 1 SPLIT */
 void dp_cc(dp_t *e, int cc, float v);                /* 74: the cutoff around the knob (0.5: none); 120/123: all off */
 void dp_all_off(dp_t *e);
 void dp_mutate_clear(dp_t *e, int layer);            /* (-1: all) */

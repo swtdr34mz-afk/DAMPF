@@ -60,6 +60,10 @@ public:
 
     /* from the panel (the audio thread picks them up) */
     std::atomic<int> runRequest{ -1 }, advanceRequest{ 0 }, triggerRequest{ 0 }, panicRequest{ 0 };
+    /* the drum update: OUTS (MIX: every layer in the main mix, the own outputs silent; SPLIT: a layer with its own
+       output only there), the MIDI map (GM: snare 38 plays layer 2 too), DAWLESS (the sequencer plays) or DAW (it
+       stays quiet: the DAW plays the layers by notes) */
+    std::atomic<bool> splitOuts{ false }, gmMap{ true }, dawMode{ false };
     std::atomic<int> mutateClearRequest{ 0 }, storeBRequest{ 0 };
     std::atomic<float> uiScale{ -1.0f };     /* the window's size, saved with the project; -1: never set */
     static float lastScale();

@@ -801,7 +801,14 @@ void Panel::build()
         }
         m.addSeparator();
         m.addItem(1000, "Save as ...");
+        m.addSeparator();                              /* (the drum update's settings, kept with the project) */
+        m.addItem(1001, "DAW mode (the sequencer stays quiet, the DAW plays the notes)", true, proc.dawMode.load());
+        m.addItem(1002, "Outs SPLIT (a layer with its own output leaves the main mix)", true, proc.splitOuts.load());
+        m.addItem(1003, "MIDI: General MIDI map (snare 38 plays layer 2)", true, proc.gmMap.load());
         m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&display), [this](int r) {
+            if (r == 1001) { proc.dawMode = !proc.dawMode.load(); message(proc.dawMode.load() ? "DAW MODE" : "DAWLESS"); return; }
+            if (r == 1002) { proc.splitOuts = !proc.splitOuts.load(); message(proc.splitOuts.load() ? "OUTS SPLIT" : "OUTS MIX"); return; }
+            if (r == 1003) { proc.gmMap = !proc.gmMap.load(); message(proc.gmMap.load() ? "MIDI MAP GM" : "MIDI MAP OLD"); return; }
             if (r > 0 && r < 1000) { proc.setCurrentProgram(r - 1); message("PRESET " + proc.getProgramName(r - 1)); }
             if (r == 1000) {
                 auto *w = new juce::AlertWindow("Save preset", "A name for it (16 letters):", juce::MessageBoxIconType::NoIcon);

@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+[minor] New in the preset menu: DAW mode (the sequencer stays quiet, your DAW plays the layers by MIDI notes), Outs SPLIT (a layer with its own output plays only there; off = MIX: the own outputs stay silent so Logic no longer doubles them), and the General MIDI map (snare 38 plays layer 2 as well; older projects keep the old map). (Thanks Mywpmusic and Manu Mistral for the ideas!)
 
 ## 0.4.9
 - New: Cmd/Ctrl-click a knob and type its value (Enter sets it, Esc or a click elsewhere cancels).

@@ -62,6 +62,7 @@ static stats_t render(dp_t *e, float seconds, float *outL, float *outR, int useA
     float l[256], r[256], al[DP_LAYERS][256], ar[DP_LAYERS][256];
     float *pl[DP_LAYERS], *pr[DP_LAYERS];
     for (int k = 0; k < DP_LAYERS; k++) { pl[k] = useAux ? al[k] : 0; pr[k] = useAux ? ar[k] : 0; }
+    dp_outs(e, useAux);                  /* (the own outputs measured: OUTS SPLIT, so they carry the layers) */
     uint32_t h0[DP_LAYERS];
     for (int k = 0; k < DP_LAYERS; k++) h0[k] = dp_hits(e, k);
     for (int i = 0; i < n; i += blk) {
@@ -142,7 +143,23 @@ int main(void)
         stats_t s = render(e, 2.0f, 0, 0, 1);
         snprintf(t, sizeof t, "awake: four layers on their own outs (%.3f %.3f %.3f %.3f)", s.aux[0], s.aux[1], s.aux[2], s.aux[3]);
         check(s.aux[0] > 0.005 && s.aux[1] > 0.005 && s.aux[2] > 0.002 && s.aux[3] > 0.005, t);
-        check(s.rms > 0.01, "  (and the main out still has them all: a DAW may switch every out on)");
+        check(s.rms < 0.01, "  (OUTS SPLIT: the layers on their own outs leave the main out)");
+        dp_t *e2 = fresh(8);
+        dp_run(e2, 1);
+        float al2[DP_LAYERS][256], ar2[DP_LAYERS][256], l2[256], r2[256];
+        float *pl2[DP_LAYERS], *pr2[DP_LAYERS];
+        for (int k = 0; k < DP_LAYERS; k++) { pl2[k] = al2[k]; pr2[k] = ar2[k]; }
+        double own = 0, main2 = 0;
+        dp_outs(e2, 0);
+        for (int b = 0; b < (int)(2.0f * SR) / 256; b++) {
+            dp_transport(e2, 0, 0, 0);
+            dp_render(e2, 0, l2, r2, pl2, pr2, 256);
+            dp_event_t ev2[64]; dp_take_events(e2, ev2, 64);
+            for (int j = 0; j < 256; j++) { main2 += l2[j] * l2[j]; for (int k = 0; k < DP_LAYERS; k++) own += al2[k][j] * al2[k][j]; }
+        }
+        snprintf(t, sizeof t, "  (OUTS MIX: every layer in the main out %.3f, the own outs silent %.5f - Logic sums them)", main2, own);
+        check(main2 > 1.0 && own == 0.0, t);
+        dp_free(e2);
         /* polymeter: layer 4 runs in 12 */
         int max3 = 0; for (int i = 0; i < 60; i++) { render(e, 0.03f, 0, 0, 0); if (dp_step(e, 3) > max3) max3 = dp_step(e, 3); }
         check(max3 == 11, "awake: each layer its own length (12 steps)");
