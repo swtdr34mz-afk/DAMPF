@@ -137,6 +137,7 @@ typedef struct {
 
 struct dp_s {
     float sr;
+    int outsSplit;                        /* OUTS SPLIT: a layer with its own output leaves the main mix */
     float g[DP_NGLOBAL];
     layer_t L[DP_LAYERS];
     dp_layer_data_t data[DP_LAYERS];
@@ -358,6 +359,7 @@ void dp_trigger(dp_t *e, int l, float vel)
     for (int k = 0; k < DP_LAYERS; k++)
         if ((l < 0 || l == k) && dp_layer_active(e, k)) fire(e, k, e->L[k].step < 0 ? 0 : e->L[k].step, vel, 1);
 }
+void dp_outs(dp_t *e, int split) { e->outsSplit = split ? 1 : 0; }
 void dp_note(dp_t *e, int note, float vel)
 {
     int sm = (int)roundf(e->g[P_SEQ_MODE]);
@@ -719,9 +721,13 @@ void dp_render(dp_t *e, const float *ext, float *mainL, float *mainR, float *con
             float a = fabsf(o);
             L->meter = a > L->meter ? a : L->meter * 0.9997f;
             float ol = o * L->panL * 1.4142f, orr = o * L->panR * 1.4142f;
-            /* (a layer out carries a copy: the main mix always has every layer, since some DAWs - Logic, on the Mac -
-               switch every bus on, though only the main one is heard) */
-            if (auxL && auxL[l] && auxR && auxR[l]) { auxL[l][i] = ol; auxR[l][i] = orr; }
+            /* (OUTS: the layer's own output carries it only with SPLIT, and then it leaves the main mix; with MIX the
+               own outputs stay silent, as some DAWs - Logic, on the Mac - switch every bus on and sum them) */
+            if (auxL && auxL[l] && auxR && auxR[l]) {
+                auxL[l][i] = e->outsSplit ? ol : 0.0f;
+                auxR[l][i] = e->outsSplit ? orr : 0.0f;
+                if (e->outsSplit) continue;
+            }
             sl += ol; sr2 += orr;
         }
         /* the age: hiss and a little mains hum, when it is old */

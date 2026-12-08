@@ -182,7 +182,7 @@ void DpProcessor::setValue(int i, float v)
 /* ------------------------------------------------------------------------------------ MIDI --- */
 void DpProcessor::handleMidi(const juce::MidiMessage &m)
 {
-    if (m.isNoteOn()) dp_note(engine, m.getNoteNumber(), m.getFloatVelocity());
+    if (m.isNoteOn()) dp_note(engine, gmMap.load() && m.getNoteNumber() == 38 ? 37 : m.getNoteNumber(), m.getFloatVelocity());
     else if (m.isController()) dp_cc(engine, m.getControllerNumber(), (float)m.getControllerValue() / 127.0f);
     else if (m.isAllNotesOff() || m.isAllSoundOff()) dp_all_off(engine);
 }
@@ -235,7 +235,10 @@ void DpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
             ownPpq += (double)n * (double)hb / 60.0 / rate;
         }
         hostWasPlaying = playing;
+        if (dawMode.load()) playing = false;           /* (DAW: the sequencer quiet, the notes play the layers) */
         dp_transport(engine, hb, ppq, playing ? 1 : 0);
+        if (dawMode.load()) dp_run(engine, 0);
+        dp_outs(engine, splitOuts.load() ? 1 : 0);
     }
     if (int r = runRequest.exchange(-1); r >= 0) dp_run(engine, r);
     if (advanceRequest.exchange(0)) dp_advance(engine, -1);
@@ -482,6 +485,9 @@ void DpProcessor::getStateInformation(juce::MemoryBlock &dest)
     auto state = apvts.copyState();
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
+    xml->setAttribute("outs", splitOuts.load() ? "SPLIT" : "MIX");
+    xml->setAttribute("midimap", gmMap.load() ? "GM" : "OLD");
+    xml->setAttribute("mode", dawMode.load() ? "DAW" : "DAWLESS");
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("page", page.load());
     xml->setAttribute("selStep", selStep.load());
@@ -499,6 +505,9 @@ void DpProcessor::setStateInformation(const void *data, int size)
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
     program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 0));
+    splitOuts = xml->getStringAttribute("outs", "MIX") == "SPLIT";
+    gmMap = xml->getStringAttribute("midimap", "OLD") == "GM";   /* (a project from before keeps the old map) */
+    dawMode = xml->getStringAttribute("mode", "DAWLESS") == "DAW";
     {
         double v = xml->getDoubleAttribute("uiScale", (double)lastScale());
         uiScale.store(v > 0.0 ? (float)juce::jlimit(0.35, 1.5, v) : -1.0f);
