@@ -72,16 +72,25 @@ int main()
         proc.prepareToPlay(48000.0, 512);
         juce::AudioBuffer<float> buf(proc.getTotalNumOutputChannels(), 512);
         juce::MidiBuffer midi;
+        auto play = [&](float &own, float &mainPk) {
+            own = mainPk = 0;
+            for (int b = 0; b < 8; b++) {
+                buf.clear();
+                midi.clear();
+                if (b == 0) midi.addEvent(juce::MidiMessage::noteOn(1, 37, (juce::uint8)120), 0);
+                proc.processBlock(buf, midi);
+                own = std::max(own, buf.getMagnitude(2, 0, 512));   /* (layer I's out is off: layer II's are channels 2 and 3) */
+                mainPk = std::max(mainPk, buf.getMagnitude(0, 0, 512));
+            }
+        };
         float l2 = 0, mainPk = 0;
-        for (int b = 0; b < 8; b++) {
-            buf.clear();
-            midi.clear();
-            if (b == 0) midi.addEvent(juce::MidiMessage::noteOn(1, 37, (juce::uint8)120), 0);
-            proc.processBlock(buf, midi);
-            l2 = std::max(l2, buf.getMagnitude(2, 0, 512));   /* (layer I's out is off: layer II's are channels 2 and 3) */
-            mainPk = std::max(mainPk, buf.getMagnitude(0, 0, 512));
-        }
-        check(l2 > 0.02f && mainPk > 0.02f, "note 37 plays layer II on its own out and on the main one");
+        proc.splitOuts = false;
+        play(l2, mainPk);
+        check(l2 < 1e-6f && mainPk > 0.02f, "OUTS MIX: note 37 plays layer II on the main out, its own out silent");
+        proc.splitOuts = true;
+        play(l2, mainPk);
+        check(l2 > 0.02f, "OUTS SPLIT: note 37 plays layer II on its own out");
+        proc.splitOuts = false;
     }
     {
         /* the MIDI out: the awake monster's hits as notes, channel = layer */
