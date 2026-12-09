@@ -186,6 +186,7 @@ int dp_take_events(dp_t *e, dp_event_t *out, int max);
  * its LEVEL and PAN); ext: the external audio (mono), may be null; aux may be null */
 void dp_render(dp_t *e, const float *ext, float *mainL, float *mainR, float *const *auxL, float *const *auxR, int n);
 void dp_offline(dp_t *e, int on);
+void dp_host_clock(dp_t *e, int has);   /* the DAW gives a transport (DAW SYNC then follows only it) */
 void dp_log_all(dp_t *e, int on);                   /* every hit as an event, MIDI OUT or not (the pattern dragged out) */
 
 #ifdef __cplusplus

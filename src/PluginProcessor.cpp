@@ -236,6 +236,7 @@ void DpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
         }
         hostWasPlaying = playing;
         if (dawMode.load()) playing = false;           /* (DAW: the sequencer quiet, the notes play the layers) */
+        dp_host_clock(engine, havePos ? 1 : 0);
         dp_transport(engine, hb, ppq, playing ? 1 : 0);
         if (dawMode.load()) dp_run(engine, 0);
         dp_outs(engine, splitOuts.load() ? 1 : 0);
