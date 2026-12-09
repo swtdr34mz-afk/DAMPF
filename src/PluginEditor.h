@@ -278,6 +278,7 @@ private:
     float shownAwake = -1.0f, shownBolt = 0.0f;
     bool wasAwake = false;
     int shownLayer = -1;
+    juce::uint32 shownCables = 0;          /* (the cables as last drawn: a preset or the DAW may change them) */
     /* a cable in the hand: from a jack (an existing one's other end stays), to the mouse; a spring makes it swing */
     bool dragging = false;
     int dragFrom = -1, dragMoving = -1;

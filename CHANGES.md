@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fix: in DAW SYNC the sequence now stops when the DAW stops, also right after switching from FREE; it no longer carries on in its own tempo (thanks sporysz!).
+- Fix: after loading a preset, the old cables no longer stay painted on the panel until something else is redrawn (thanks sporysz!).
 
 ## 0.5.0
  New in the preset menu: DAW mode (the sequencer stays quiet, your DAW plays the layers by MIDI notes), Outs SPLIT (a layer with its own output plays only there; off = MIX: the own outputs stay silent so Logic no longer doubles them), and the General MIDI map (snare 38 plays layer 2 as well; older projects keep the old map). (Thanks Mywpmusic and Manu Mistral for the ideas!)

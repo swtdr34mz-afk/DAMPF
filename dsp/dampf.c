@@ -150,6 +150,7 @@ struct dp_s {
     float cc74;
     uint32_t rng;
     int offline;
+    int hostClock;                       /* (the DAW tells its transport: in DAW SYNC only it runs the sequence) */
     int logAll;                          /* every hit as an event (the pattern dragged out as MIDI) */
     float humPh, hiss;
     dp_event_t out[MAXOUT]; int nout, pos;
@@ -198,6 +199,7 @@ dp_t *dp_new(float sr)
 void dp_free(dp_t *e) { free(e); }
 void dp_set_rate(dp_t *e, float sr) { e->sr = sr > 1000.0f ? sr : 44100.0f; }
 void dp_offline(dp_t *e, int on) { e->offline = on; }
+void dp_host_clock(dp_t *e, int has) { e->hostClock = has ? 1 : 0; }
 void dp_log_all(dp_t *e, int on) { e->logAll = on ? 1 : 0; }
 dp_layer_data_t *dp_layer_data(dp_t *e, int l) { return l >= 0 && l < DP_LAYERS ? &e->data[l] : 0; }
 
@@ -428,7 +430,7 @@ void dp_transport(dp_t *e, float bpm, double ppq, int playing)
         }
         e->running = 2;
         e->bpm = bpm;
-    } else if (sm != SM_TRIGGER && e->runOwn) {
+    } else if (sm != SM_TRIGGER && e->runOwn && !(sm == SM_DAW && e->hostClock)) {   /* (DAW SYNC: a DAW with a transport that stands still stops it) */
         if (e->running != 1) { e->phase = 0; e->lastIdx = -1; for (int l = 0; l < DP_LAYERS; l++) e->L[l].preStep = -1; }
         e->running = 1;
     } else {
