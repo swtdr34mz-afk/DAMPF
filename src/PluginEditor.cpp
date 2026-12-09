@@ -989,7 +989,14 @@ void Panel::timerCallback()
         boltBtn->repaint();
     }
     shownBolt = b;
-    if (layer() != shownLayer) { shownLayer = layer(); repaint(cableBounds().toNearestInt()); }
+    {
+        /* the cables: repainted when the layer changes, and when a preset (or the DAW) brings other ones */
+        juce::uint32 h = 2166136261u;
+        if (auto *d = proc.layerData(juce::jmax(0, layer())))
+            for (auto &c : d->cables) for (juce::uint32 v : { (juce::uint32)c.used, (juce::uint32)c.src, (juce::uint32)c.dst, (juce::uint32)c.colour })
+                h = (h ^ v) * 16777619u;
+        if (layer() != shownLayer || h != shownCables) { shownLayer = layer(); shownCables = h; repaint(cableBounds().toNearestInt()); }
+    }
     /* the cable in the hand swings on its spring; new cables swing a little */
     if (dragging) {
         auto before = cableBounds();
