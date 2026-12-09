@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.5.1
 - Fix: in DAW SYNC the sequence now stops when the DAW stops, also right after switching from FREE; it no longer carries on in its own tempo (thanks sporysz!).
 - Fix: after loading a preset, the old cables no longer stay painted on the panel until something else is redrawn (thanks sporysz!).
 
