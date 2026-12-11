@@ -4,6 +4,7 @@
 #include <numeric>
 #include "PluginEditor.h"
 #include <cmath>
+#include "SwtdFolder.h"
 
 /* ------------------------------------------------------------------------------- parameters --- */
 juce::String dpValueText(int i, float v)
@@ -114,7 +115,7 @@ DpProcessor::~DpProcessor() { dp_free(engine); }
 static juce::File settingsFile() { return DpProcessor::userFolder().getChildFile("settings.xml"); }
 juce::File DpProcessor::userFolder()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("DAMPF");
+    return swtd::folder::of("DAMPF");
 }
 float DpProcessor::lastScale()
 {
