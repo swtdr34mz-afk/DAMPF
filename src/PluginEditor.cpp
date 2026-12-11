@@ -1545,6 +1545,7 @@ DpEditor::DpEditor(DpProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     setResizeLimits(dp_ui::Panel::W * 7 / 20, dp_ui::Panel::H * 7 / 20, dp_ui::Panel::W * 3 / 2, dp_ui::Panel::H * 3 / 2);
     ready = true;
     setSize((int)std::lround(dp_ui::Panel::W * s), (int)std::lround(dp_ui::Panel::H * s));
+    help.withManual(kManual, juce::String::fromUTF8("DAMPF"));
     addAndMakeVisible(help);
     help.place(0.91f, 0.032f, 0.013f);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
