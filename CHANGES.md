@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.5.6
 - Fix: reopening the window is instant now - the drawn panel, knobs and metal parts stay ready while the plugin is loaded instead of being drawn again every time. (Thanks verstaerkermusic for the report!)
 
 ## 0.5.5
