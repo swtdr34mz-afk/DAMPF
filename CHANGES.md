@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fixed: old hover-tip texts could stay on screen over the panel after the tip faded out (Windows, e.g. Studio One) until the window was resized. <!-- no-announce -->
 
 ## 0.5.6
 - Fix: reopening the window is instant now - the drawn panel, knobs and metal parts stay ready while the plugin is loaded instead of being drawn again every time. (Thanks verstaerkermusic for the report!)
