@@ -524,6 +524,10 @@ void DpProcessor::setStateInformation(const void *data, int size)
     apvts.replaceState(juce::ValueTree::fromXml(*xml));
 }
 
-juce::AudioProcessorEditor *DpProcessor::createEditor() { return new DpEditor(*this); }
+juce::AudioProcessorEditor *DpProcessor::createEditor()
+{
+    if (!uiKeep) uiKeep = std::make_shared<juce::SharedResourcePointer<dp_ui::UiResources>>();
+    return new DpEditor(*this);
+}
 
 juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new DpProcessor(); }

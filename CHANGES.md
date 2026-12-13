@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fix: reopening the window is instant now - the drawn panel, knobs and metal parts stay ready while the plugin is loaded instead of being drawn again every time. (Thanks verstaerkermusic for the report!)
 
 ## 0.5.5
 - HiDPI screens (Cubase on Windows at 150 % or 200 %): the window fits the screen, resize corner included <!-- no-announce -->

@@ -85,6 +85,7 @@ public:
     swtd::remote::Remote remote{ "DAMPF", juce::Colour(0xff3ef06a), this };
 
 private:
+    std::shared_ptr<void> uiKeep;   /* the editor's rendered panel, knobs and metal stay while the plugin is loaded: reopening is instant */
     void setupRemote();
     dp_t *engine = nullptr;
     std::vector<juce::RangedAudioParameter *> params;
