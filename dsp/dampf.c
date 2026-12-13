@@ -5,6 +5,7 @@
 #include "dampf.h"
 #include "params.h"
 #include <math.h>
+#include "swtd_out.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -137,6 +138,7 @@ typedef struct {
 
 struct dp_s {
     float sr;
+    swtd_out_t oStage; float out_sr;     /* the output stage (swtd_out.h, as OBERBUERGERMEISTER's) */
     int outsSplit;                        /* OUTS SPLIT: a layer with its own output leaves the main mix */
     float g[DP_NGLOBAL];
     layer_t L[DP_LAYERS];
@@ -523,8 +525,8 @@ static float layer_tick(dp_t *e, int l, float ext, float noiseIn, int m)
 
     float age = m ? e->g[P_AGE] : 0.1f, bolt = m ? e->bolt : 0.0f;
     /* the drift: a slow random walk */
-    if ((L->driftCount -= 1.0f) <= 0) { L->driftCount = sr * (0.08f + 0.2f * rnd01(&L->rng)); L->driftTarget = rndbi(&L->rng); }
-    L->drift += (L->driftTarget - L->drift) * (2.0f / sr);
+    if ((L->driftCount -= 1.0f) <= 0) { L->driftCount = sr * (1.5f + 2.5f * rnd01(&L->rng));   /* (slow, as OBERBUERGERMEISTER: never a jitter) */ L->driftTarget = rndbi(&L->rng); }
+    L->drift += (L->driftTarget - L->drift) * (1.0f / (1.2f * sr));
     float driftSt = L->drift * (0.03f + 0.4f * age * age);
 
     /* the envelopes */
@@ -653,6 +655,7 @@ static float layer_tick(dp_t *e, int l, float ext, float noiseIn, int m)
 void dp_render(dp_t *e, const float *ext, float *mainL, float *mainR, float *const *auxL, float *const *auxR, int n)
 {
     const float sr = e->sr;
+    if (e->out_sr != sr) { swtd_out_init(&e->oStage, sr); e->out_sr = sr; }
     int m = monster(e);
     float vol = e->g[P_VOLUME];
     float mainGain = vol * vol * 1.6f;
@@ -741,8 +744,9 @@ void dp_render(dp_t *e, const float *ext, float *mainL, float *mainR, float *con
         }
         sl *= mainGain; sr2 *= mainGain;
         /* (soft above -2 dB, never harsh) */
-        mainL[i] = fabsf(sl) < 0.8f ? sl : (sl > 0 ? 1.0f : -1.0f) * (0.8f + 0.2f * ftanh((fabsf(sl) - 0.8f) * 5.0f));
-        mainR[i] = fabsf(sr2) < 0.8f ? sr2 : (sr2 > 0 ? 1.0f : -1.0f) * (0.8f + 0.2f * ftanh((fabsf(sr2) - 0.8f) * 5.0f));
+        swtd_out_tick(&e->oStage, &sl, &sr2);      /* (warmth, high guard, a limiter riding the gain: never past -3 dBFS) */
+        mainL[i] = sl;
+        mainR[i] = sr2;
     }
     e->pos = 0;
 }
