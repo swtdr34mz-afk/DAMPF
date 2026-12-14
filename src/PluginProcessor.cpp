@@ -5,6 +5,7 @@
 #include "PluginEditor.h"
 #include <cmath>
 #include "SwtdFolder.h"
+#include "SwtdLink.h"
 
 /* ------------------------------------------------------------------------------- parameters --- */
 juce::String dpValueText(int i, float v)
@@ -498,6 +499,25 @@ void DpProcessor::getStateInformation(juce::MemoryBlock &dest)
         std::vector<dp_layer_data_t> d(DP_LAYERS);
         for (int l = 0; l < DP_LAYERS; l++) d[(size_t)l] = *dp_layer_data(engine, l);
         xml->setAttribute("layers", juce::Base64::toBase64(d.data(), sizeof(dp_layer_data_t) * DP_LAYERS));
+        /* SWTD Link: a host (D4WN) reads the layers (notes 36-39), their knobs and the steps from here; its rack
+           plays the hits through mode DAW (the steps' pitches stay DAMPF's own) */
+        std::vector<swtd::link::Voice> vs;
+        for (int l = 0; l < DP_LAYERS; l++) {
+            if (l > 0 && !dp_layer_active(engine, l)) break;
+            swtd::link::Voice v;
+            v.name = "LAYER " + juce::String(l + 1);
+            v.note = 36 + l;
+            for (int p = 0; p < DP_NPARAM; p++)
+                if (dp_param_layer(p) == l && dp_param_offset(p) < DP_NVOICE)
+                    v.params.add(param(p)->getName(128));
+            v.length = juce::jlimit(1, DP_STEPS, dp_length(engine, l));
+            for (int st = 0; st < v.length; st++) {
+                const float vel = value(P_L(l, L_VEL + st));
+                v.steps.push_back(d[(size_t)l].prob[st] > 0 && vel > 0.004f ? juce::jlimit(1, 127, (int)std::lround(vel * 127.0f)) : 0);
+            }
+            vs.push_back(v);
+        }
+        swtd::link::write(*xml, vs, "mode", "DAW");
     }
     copyXmlToBinary(*xml, dest);
 }
