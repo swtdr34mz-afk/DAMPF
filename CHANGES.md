@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.5.11
 - SWTD Link: in D4WN the rack shows the layers and their steps, and can play the hits itself (mode DAW)
 
 ## 0.5.10
