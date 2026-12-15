@@ -1547,7 +1547,7 @@ DpEditor::DpEditor(DpProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     setSize((int)std::lround(dp_ui::Panel::W * s), (int)std::lround(dp_ui::Panel::H * s));
     help.withManual(kManual, juce::String::fromUTF8("DAMPF"));
     addAndMakeVisible(help);
-    help.place(0.91f, 0.032f, 0.013f);
+    help.place(0.91f, 0.016f, 0.013f);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
@@ -1561,7 +1561,7 @@ DpEditor::~DpEditor() { DpProcessor::rememberScale(proc.uiScale.load()); }
 
 void DpEditor::resized()
 {
-    help.place(0.91f, 0.032f, 0.013f);
+    help.place(0.91f, 0.016f, 0.013f);
     float s = (float)getWidth() / (float)dp_ui::Panel::W;
     zoom.resized();
     if (ready) proc.uiScale.store(s);
