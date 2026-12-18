@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (DAMPF) */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "BinaryData.h"
 #include "Art.h"
 #include "Metal.h"
@@ -149,10 +150,10 @@ bool Control::hostMenu(const juce::MouseEvent &e)
 void Control::begin()
 {
     gesture = !(panel.lockMode() && lockable());
-    if (gesture) panel.proc.param(param())->beginChangeGesture();
+    if (gesture) swtd::gestureBegin(panel.proc.param(param()));
     panel.touched(param());
 }
-void Control::end() { if (gesture) panel.proc.param(param())->endChangeGesture(); gesture = false; }
+void Control::end() { if (gesture) swtd::gestureEnd(panel.proc.param(param())); gesture = false; }
 bool Control::changed()
 {
     float v = value();
@@ -223,7 +224,7 @@ void Knob::mouseDoubleClick(const juce::MouseEvent &e)
 }
 void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
 {
-    float step = dp_param_info(param())->kind == PK_CHOICE ? (w.deltaY > 0 ? 1.0f : -1.0f) : w.deltaY * 0.05f * (hi() - lo());
+    float step = dp_param_info(param())->kind == PK_CHOICE ? ((float) swtd::wheelSteps(this, w)) : w.deltaY * 0.05f * (hi() - lo());
     begin(); setValue(value() + step); end();
 }
 
