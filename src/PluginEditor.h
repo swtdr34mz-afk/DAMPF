@@ -11,6 +11,7 @@
 #include "ManualText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
+#include "../common/SwtdToggle.h"
 
 namespace dp_ui {
 
@@ -84,6 +85,7 @@ public:
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
     juce::uint32 variant;
+    juce::SharedResourcePointer<swtd::ToggleSheet> sheet;
 };
 
 /* an LED that is a switch */
