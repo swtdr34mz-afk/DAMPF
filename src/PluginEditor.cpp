@@ -1536,7 +1536,8 @@ DpEditor::DpEditor(DpProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
         auto area = juce::Rectangle<int>(0, 0, 1920, 1080);
         if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
             area = d->userArea;
-        s = juce::jmin((float)(area.getWidth() - 40) / (float)dp_ui::Panel::W, (float)(area.getHeight() - 90) / (float)dp_ui::Panel::H, 1.0f);
+        /* at most 100 %, ~70 % of the screen: hosts add their own frame */
+        s = juce::jmin(0.72f * (float)(area.getWidth() - 40) / (float)dp_ui::Panel::W, 0.72f * (float)(area.getHeight() - 90) / (float)dp_ui::Panel::H, 1.0f);
     }
     s = juce::jlimit(0.35f, 1.5f, s);
     addAndMakeVisible(panel);
