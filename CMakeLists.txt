@@ -70,7 +70,8 @@ juce_add_plugin(Dampf
 
 juce_add_binary_data(DPData SOURCES
     fonts/DejaVuSansCondensed.ttf
-    fonts/DejaVuSansCondensed-Bold.ttf)
+    fonts/DejaVuSansCondensed-Bold.ttf
+    common/toggle/toggle-chrome.png)
 
 target_sources(Dampf PRIVATE
     src/PluginProcessor.cpp

@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- The toggle switches are rebuilt as real 3D models: up, down and middle now read at a glance. <!-- no-announce -->
 
 ## 1.2
 - The window opens a little smaller the first time, so it fits into small screens and FL Studio's frame. <!-- no-announce -->

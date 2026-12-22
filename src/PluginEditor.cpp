@@ -246,12 +246,8 @@ static float toggleValue(int p, int pos)
 void Toggle::paint(juce::Graphics &g)
 {
     int n = togglePositions(param()), k = togglePos(param(), value());
-    /* (traced: the nut, the bushing, the chrome lever; the panel under it in the chrome - black or gunmetal) */
-    Colour under = getX() > (int)SEAM ? Colour(0xff4c5056) : Colour(0xff1a1a1c);
-    auto img = dp_metal::toggle(k, n, (int)(variant % 3), under, ART);
-    auto c = getLocalBounds().toFloat().getCentre();
-    g.setOpacity(1.0f);
-    g.drawImage(img, juce::Rectangle<float>(c.x - 20.0f, c.y - 27.0f, 40.0f, 54.0f), juce::RectanglePlacement::stretchToFit);
+    sheet->load(BinaryData::togglechrome_png, BinaryData::togglechrome_pngSize);
+    sheet->draw(g, getLocalBounds().toFloat().getCentre(), 0.88f, swtd::ToggleSheet::way(k, n, true), (int)(variant % 4));
 }
 void Toggle::mouseDown(const juce::MouseEvent &e)
 {
@@ -585,7 +581,7 @@ Toggle *Panel::toggle(Bind b, int o, P2 c, const juce::String &label, std::initi
 {
     auto *t = new Toggle(*this, b, o, (juce::uint32)(c.x * 31.0f + c.y));
     owned.emplace_back(t); controls.push_back(t); addAndMakeVisible(t);
-    t->setBounds(juce::Rectangle<float>(c.x - 20, c.y - 27, 40, 54).toNearestInt());
+    t->setBounds(juce::Rectangle<float>(c.x - 23, c.y - 27, 46, 54).toNearestInt());
     bool m = dp_param_monster(t->param()) != 0;
     if (label.isNotEmpty()) prints.push_back({ label, { c.x - 56, c.y - 62, 112, 30 }, 14.5f, true, juce::Justification::centredBottom, true, m });
     int n = (int)pos.size(), i = 0;

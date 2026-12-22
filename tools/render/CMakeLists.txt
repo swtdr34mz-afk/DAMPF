@@ -17,7 +17,8 @@ endif()
 set(R ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 set(DP_SOURCES ${R}/swtd-remote/SwtdRemote.cpp ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp ${R}/src/Metal.cpp
     ${R}/dsp/dampf.c ${R}/dsp/params.c ${R}/dsp/params_data.c ${R}/dsp/presets.c)
-juce_add_binary_data(DPRenderData SOURCES ${R}/fonts/DejaVuSansCondensed.ttf ${R}/fonts/DejaVuSansCondensed-Bold.ttf)
+juce_add_binary_data(DPRenderData SOURCES ${R}/fonts/DejaVuSansCondensed.ttf ${R}/fonts/DejaVuSansCondensed-Bold.ttf
+    ${R}/common/toggle/toggle-chrome.png)
 set(DP_DEFS
     JucePlugin_Name="DAMPF" JucePlugin_IsSynth=1 JucePlugin_WantsMidiInput=1 JucePlugin_ProducesMidiOutput=1
     JucePlugin_IsMidiEffect=0 JucePlugin_EditorRequiresKeyboardFocus=0
