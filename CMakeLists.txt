@@ -100,3 +100,6 @@ target_link_libraries(Dampf
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+# the plugin standard's own test: cmake -DSWTD_STANDARD=ON, target StandardTest (run by the build's job "standard")
+include(common/tools/standard.cmake)
