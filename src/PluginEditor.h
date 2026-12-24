@@ -299,11 +299,39 @@ public:
     void resized() override;
     void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff0a0a0b)); }
     dp_ui::Panel &getPanel() { return panel; }
+    bool keyPressed(const juce::KeyPress &k) override { return proc.history.key(k); }
+    /* what one move of the hand changed on the panel - a knob, a cable, a menu's choice, the wheel - is one step of UNDO */
+    struct Hands : juce::MouseListener, juce::Timer
+    {
+        explicit Hands(DpProcessor &p) : proc(p) {}
+        DpProcessor &proc;
+        DpProcessor::Snap was;
+        int version = 0;
+        bool open = false;
+        void start() { finish(); was = proc.snap(); version = proc.history.version; open = true; }
+        void finish()
+        {
+            stopTimer();
+            if (!open) return;
+            open = false;
+            if (version != proc.history.version) return;        /* (a preset, UNDO itself: they are written down already) */
+            if (const auto now = proc.snap(); !proc.same(was, now)) { proc.history.close(); proc.changed("EDIT", was); proc.history.close(); }
+        }
+        void mouseDown(const juce::MouseEvent &) override { start(); }
+        void mouseUp(const juce::MouseEvent &) override { startTimer(80); }
+        void mouseMove(const juce::MouseEvent &) override { if (!open) { was = proc.snap(); version = proc.history.version; } }
+        void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override { open = true; startTimer(400); }
+        void timerCallback() override
+        {
+            if (juce::ModalComponentManager::getInstance()->getNumModalComponents() == 0 && !juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) finish();
+        }
+    };
 private:
     DpProcessor &proc;
     juce::SharedResourcePointer<dp_ui::UiResources> resources;
     dp_ui::Panel panel;
     szoom::Driver zoom{ *this, panel, (float)dp_ui::Panel::W, (float)dp_ui::Panel::H, juce::Colour(0xff58ff7a), juce::Colour(0xffe9e8e2) };
+    Hands hands{ proc };
     bool ready = false;
     /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
     swtd::Tips tips { this, "dampf", kTips };

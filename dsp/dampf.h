@@ -144,6 +144,13 @@ typedef struct {
     dp_cable_t cables[DP_CABLES];
 } dp_layer_data_t;
 
+/* one of a host's own variations of a layer's sequence (SWTD Link): the steps' knobs and extras (its patch stays the layer's) */
+typedef struct {
+    float pitch[DP_STEPS], vel[DP_STEPS];
+    dp_layer_data_t d;
+} dp_seq_t;
+#define DP_SETS 16                       /* 0: the panel's own sequence */
+
 /* --------------------------------------------------------------------------------- the engine --- */
 typedef struct dp_s dp_t;
 
@@ -156,6 +163,14 @@ dp_layer_data_t *dp_layer_data(dp_t *e, int layer);
 void dp_layer_data_default(dp_layer_data_t *d);      /* no extras, B = A's defaults, no cables */
 int dp_layer_active(const dp_t *e, int layer);       /* asleep: layer 0 only */
 int dp_length(const dp_t *e, int layer);             /* its steps: asleep 8 */
+
+/* A HOST LEADS (D4WN's BEAT, SWTD Link): it says with a note when a step of a set plays; pitch, velocity, chance, ratchets,
+ * timing and locks come from here. beats: the note's place in the song. 0: no hit there */
+void dp_lead(dp_t *e, int on);
+int dp_host_hit(dp_t *e, int layer, int set, double beats);
+dp_seq_t *dp_set(dp_t *e, int set, int layer);       /* set 1 .. DP_SETS - 1 (0: null, it is the panel's) */
+int dp_lead_per(const dp_t *e);                      /* a step in sixteenths (0: no grid of sixteenths can show it) */
+int dp_lead_len(const dp_t *e);                      /* sixteenths until all layers are round, whole bars (0: more than 64) */
 
 /* the clock: the host's tempo, position (quarter notes) and whether it plays, once a block */
 void dp_transport(dp_t *e, float bpm, double ppq, int playing);
