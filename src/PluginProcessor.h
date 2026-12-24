@@ -11,8 +11,10 @@
 #include "presets.h"
 #include "SwtdRemote.h"
 #include "SwtdDrag.h"
+#include "SwtdLink.h"
+#include "../common/SwtdUndo.h"
 
-class DpProcessor : public juce::AudioProcessor
+class DpProcessor : public juce::AudioProcessor, private juce::AsyncUpdater
 {
 public:
     DpProcessor();
@@ -58,6 +60,16 @@ public:
     dp_layer_data_t *layerData(int l) { return dp_layer_data(engine, l); }
     juce::CriticalSection &dataLock() { return stateLock; }
 
+    /* UNDO | REDO: on DAMPF every knob is the pattern, so a step of the history is what one move of the hand changed: knobs,
+       steps, cables, a preset (message thread) */
+    swtd::History history;
+    struct Snap { std::vector<float> v; std::vector<dp_layer_data_t> d; int program = 0; };
+    Snap snap();
+    bool same(const Snap &a, const Snap &b) const;
+    void putBack(const Snap &s);
+    void changed(const char *what, const Snap &was);     /* it was like this before what just happened */
+    std::atomic<bool> beat{ false };         /* D4WN's BEAT leads: it says when, this machine adds the steps' details (SWTD Link) */
+
     /* from the panel (the audio thread picks them up) */
     std::atomic<int> runRequest{ -1 }, advanceRequest{ 0 }, triggerRequest{ 0 }, panicRequest{ 0 };
     /* the drum update: OUTS (MIX: every layer in the main mix, the own outputs silent; SPLIT: a layer with its own
@@ -98,6 +110,15 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     static BusesProperties buses();
     void handleMidi(const juce::MidiMessage &m);
+    bool hostMessage(const juce::MidiMessage &m);
+    void writeLink(juce::XmlElement &xml);
+    /* the steps a host set: their knobs are the host's parameters, turned on the message thread */
+    std::atomic<float> want[DP_LAYERS][2 * DP_STEPS];
+    void handleAsyncUpdate() override;
+    bool setUsed[DP_SETS] = {};
+    bool leading = false;
+    double beatNow = 0.0, songPpq = 0.0, beatsASample = 0.0, lastEnd = 0.0;
+    swtd::link::LateMidi waiting;
     void hitsToMidi(juce::MidiBuffer &out, int at, int n);
     struct NoteOff { int channel, note; juce::int64 due; };
     std::vector<NoteOff> noteOffs;

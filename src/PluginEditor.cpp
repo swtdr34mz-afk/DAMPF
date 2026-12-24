@@ -900,6 +900,16 @@ void Panel::build()
         print("B", { 1583, 872, 20, 18 }, 15.0f, true, true);
         print("MORPH", { 1388, 838, 100, 18 }, 15.0f, true, true);
         auto *sb = button({ 1320, 990 }, 26.0f, { 0.0f, -24.0f }, false);
+        /* (UNDO, REDO: under the name's line) */
+        for (int k = 0; k < 2; k++) {
+            auto *u = button({ 491.0f + 86.0f * (float)k, 1100.0f }, 26.0f, { 0.0f, -22.0f }, false);
+            print(k == 0 ? "UNDO" : "REDO", { 451.0f + 86.0f * (float)k, 1122.0f, 80, 16 }, 13.0f, true, false, juce::Justification::centredTop);
+            u->onPress = [this, k](const juce::MouseEvent &) {
+                const auto what = k == 0 ? proc.history.undoLabel() : proc.history.redoLabel();
+                const bool any = k == 0 ? proc.history.undo() : proc.history.redo();
+                message(any ? (k == 0 ? "UNDO: " : "REDO: ") + what : juce::String(k == 0 ? "NOTHING TO UNDO" : "NOTHING TO REDO"));
+            };
+        }
         print("STORE B", { 1280, 1013, 80, 16 }, 13.0f, false, true, juce::Justification::centredTop);
         sb->onPress = [this](const juce::MouseEvent &) {
             if (!awake()) { message("WAKE THE MONSTER FIRST"); return; }
@@ -1528,6 +1538,8 @@ std::vector<szoom::Section> Panel::zoomSections() const
 /* ----------------------------------------------------------------------------------- editor --- */
 DpEditor::DpEditor(DpProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 {
+    setWantsKeyboardFocus(true);
+    panel.addMouseListener(&hands, true);
     float s = proc.uiScale.load();
     if (s <= 0.0f) {
         auto area = juce::Rectangle<int>(0, 0, 1920, 1080);
@@ -1556,7 +1568,7 @@ DpEditor::DpEditor(DpProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     });
 }
 
-DpEditor::~DpEditor() { DpProcessor::rememberScale(proc.uiScale.load()); }
+DpEditor::~DpEditor() { panel.removeMouseListener(&hands); hands.finish(); DpProcessor::rememberScale(proc.uiScale.load()); }
 
 void DpEditor::resized()
 {

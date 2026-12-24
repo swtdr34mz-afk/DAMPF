@@ -101,7 +101,7 @@ static float quantize(float semis, int q)
 }
 
 /* ---------------------------------------------------------------------------------- a layer --- */
-typedef struct { double at; int step; float vel; } ev_t;
+typedef struct { double at; int step; float vel; int set; } ev_t;
 
 typedef struct {
     float p[DP_LSTRIDE];                 /* its parameters */
@@ -143,6 +143,8 @@ struct dp_s {
     float g[DP_NGLOBAL];
     layer_t L[DP_LAYERS];
     dp_layer_data_t data[DP_LAYERS];
+    dp_seq_t more[DP_SETS - 1][DP_LAYERS];
+    int led, leadShift[DP_SETS], fireSet;
     /* the clock */
     double phase; long lastIdx; int runOwn, running, hostPlaying, wasPlaying;
     float hostBpm; double hostPpq;
@@ -267,7 +269,9 @@ static float step_seconds(const dp_t *e)
 static void fire(dp_t *e, int l, int st, float vel, int manual)
 {
     layer_t *L = &e->L[l];
-    dp_layer_data_t *d = &e->data[l];
+    const dp_seq_t *q = e->fireSet > 0 ? &e->more[e->fireSet - 1][l] : 0;
+    const dp_layer_data_t *d = q ? &q->d : &e->data[l];
+    const float *kp = q ? q->pitch : L->p + L_PITCH, *kv = q ? q->vel : L->p + L_VEL;
     int m = monster(e);
     st = st < 0 ? 0 : st % DP_STEPS;
     float morph = m ? clampf(e->g[P_MORPH], 0, 1) : 0.0f;
@@ -275,12 +279,12 @@ static void fire(dp_t *e, int l, int st, float vel, int manual)
         float prob = lerpf((float)d->prob[st], (float)d->bProb[st], morph);
         if (prob < 100.0f && rnd01(&e->rng) * 100.0f >= prob) return;
     }
-    float pcv = lerpf(L->p[L_PITCH + st], d->bPitch[st], morph);
+    float pcv = lerpf(kp[st], d->bPitch[st], morph);
     float semis = dp_step_semis(pcv) + (m ? L->mut[st] : 0.0f);
     if (L->override) { semis = L->overrideSemis; L->override = 0; }
     if (m && e->bolt > 0.25f) semis += rndbi(&e->rng) * 12.0f * e->bolt;
     if (m) semis = quantize(semis, (int)roundf(L->p[L_QUANT]));
-    float v = vel >= 0 ? vel : lerpf(L->p[L_VEL + st], d->bVel[st], morph);
+    float v = vel >= 0 ? vel : lerpf(kv[st], d->bVel[st], morph);
     if (!manual && v < 0.002f) return;                   /* (a step at velocity 0 is a rest: it does not cut the last hit) */
     /* the locks: the voice as the knobs are, then the step's own values */
     for (int o = 0; o < DP_NVOICE; o++) { L->v[o] = L->p[o]; L->locked[o] = 0; }
@@ -295,17 +299,17 @@ static void fire(dp_t *e, int l, int st, float vel, int manual)
     env_trigger(&L->egVco); env_trigger(&L->egVcf); env_trigger(&L->egVca); env_trigger(&L->eg3);
     L->trig = (int)(0.005f * e->sr);
     L->randV = rndbi(&L->rng);
-    for (int c = 0; c < DP_CABLES; c++) if (d->cables[c].fn == CF_SH) L->shY[c] = L->src[d->cables[c].src];
+    for (int c = 0; c < DP_CABLES; c++) if (e->data[l].cables[c].fn == CF_SH) L->shY[c] = L->src[e->data[l].cables[c].src];
     L->hits++;
     float len = dp_decay_s(L->v[L_VCA_DECAY]) * 0.5f;
     float sl = step_seconds(e) * 0.9f;
     emit(e, l, 60 + (int)lroundf(semis), L->vel, len < sl ? len : sl);
 }
 
-static void schedule(dp_t *e, int l, int st, double at, float stepSamples)
+static void schedule_set(dp_t *e, int l, int st, double at, float stepSamples, int set)
 {
     layer_t *L = &e->L[l];
-    const dp_layer_data_t *d = &e->data[l];
+    const dp_layer_data_t *d = set > 0 ? &e->more[set - 1][l].d : &e->data[l];
     int m = monster(e);
     int r = m ? d->ratchet[st] : 1;
     if (r < 1) r = 1;
@@ -315,9 +319,12 @@ static void schedule(dp_t *e, int l, int st, double at, float stepSamples)
         ev_t *v = &L->ev[L->nev++];
         v->at = at + (double)stepSamples * (double)k / (double)r;
         v->step = st;
+        v->set = set;
         v->vel = k == 0 ? -1.0f : -2.0f;     /* (-2: a ratchet's: its step's velocity, a touch softer) */
     }
 }
+
+static void schedule(dp_t *e, int l, int st, double at, float stepSamples) { schedule_set(e, l, st, at, stepSamples, 0); }
 
 /* a step on: where it lands (absolute: the clock's count; -1: the next), MUTATE at the turn, its hits */
 static void step_to(dp_t *e, int l, long idx, float stepSamples)
@@ -336,6 +343,7 @@ static void step_to(dp_t *e, int l, long idx, float stepSamples)
                 L->mut[s] = clampf(L->mut[s] + rndbi(&e->rng) * (1.0f + mu * 6.0f), -12.0f, 12.0f);
             }
     }
+    if (e->led) { L->preStep = -1; return; }                   /* (the hits are the host's) */
     if (L->preStep == st) L->preStep = -1;                     /* (its hits were scheduled early) */
     else {
         float mic = m ? (float)d->micro[st] / 100.0f : 0.0f;
@@ -418,10 +426,59 @@ static double divq(const dp_t *e)
     return D[(int)clampf(roundf(e->g[P_CLOCK_DIV]), 0, 5)];
 }
 
+void dp_lead(dp_t *e, int on)
+{
+    if (on && !e->led) memset(e->leadShift, 0, sizeof e->leadShift);
+    e->led = on ? 1 : 0;
+}
+dp_seq_t *dp_set(dp_t *e, int set, int l) { return set > 0 && set < DP_SETS && l >= 0 && l < DP_LAYERS ? &e->more[set - 1][l] : 0; }
+int dp_lead_per(const dp_t *e)
+{
+    double r = divq(e) / 0.25;
+    int per = (int)(r + 0.5);
+    return per >= 1 && fabs(r - per) < 1e-6 ? per : 0;
+}
+int dp_lead_len(const dp_t *e)
+{
+    int per = dp_lead_per(e), all = 16;
+    if (!per) return 0;
+    for (int l = 0; l < DP_LAYERS; l++) {
+        if (!dp_layer_active(e, l)) continue;
+        if (cable_into(e, l, D_ADV)) return 0;          /* (its steps go by a cable, not by the clock) */
+        int len = dp_length(e, l) * per, n = all;
+        while (n % len) { n += all; if (n > 64) return 0; }
+        all = n;
+    }
+    return all;
+}
+/* a step's velocity knob in a set */
+static float lead_vel(const dp_t *e, int l, int set, int st) { return set > 0 ? e->more[set - 1][l].vel[st] : e->L[l].p[L_VEL + st]; }
+int dp_host_hit(dp_t *e, int l, int set, double beats)
+{
+    if (l < 0 || l >= DP_LAYERS || !dp_layer_active(e, l) || set < 0 || set >= DP_SETS) return 0;
+    int per = dp_lead_per(e), all = dp_lead_len(e);
+    if (!per || !all) return 0;
+    const int len = dp_length(e, l);
+    const long k = (long)floor(beats * 4.0 + 0.06);
+    int at = (int)((((k - e->leadShift[set]) % all) + all) % all), b = 0;
+    for (; b < all; b += 16) {                          /* (the clip may have been moved by some bars) */
+        int q = (at + b) % all;
+        if (q % per == 0 && lead_vel(e, l, set, (q / per) % len) > 0.004f) { at = q; break; }
+    }
+    if (b >= all) return 0;
+    if (b) e->leadShift[set] = (int)((((k - at) % all) + all) % all);
+    const int st = (at / per) % len;
+    const dp_layer_data_t *d = set > 0 ? &e->more[set - 1][l].d : &e->data[l];
+    const float ss = step_seconds(e) * e->sr;
+    const float mic = monster(e) && d->micro[st] > 0 ? (float)d->micro[st] / 100.0f : 0.0f;     /* (early is not possible: the note is the earliest moment) */
+    schedule_set(e, l, st, (double)(mic * ss), ss, set);
+    return 1;
+}
+
 void dp_transport(dp_t *e, float bpm, double ppq, int playing)
 {
     e->hostBpm = bpm; e->hostPpq = ppq; e->hostPlaying = playing;
-    int sm = (int)roundf(e->g[P_SEQ_MODE]);
+    int sm = e->led ? SM_DAW : (int)roundf(e->g[P_SEQ_MODE]);
     if (sm == SM_DAW && playing && bpm > 1.0f) {
         double target = ppq / divq(e);
         if (!e->wasPlaying || e->running != 2 || fabs(e->phase - target) > 0.25) {
@@ -704,8 +761,10 @@ void dp_render(dp_t *e, const float *ext, float *mainL, float *mainR, float *con
                     L->ev[k] = L->ev[--L->nev];
                     if (dp_layer_active(e, l)) {
                         float vel = -1.0f;
-                        if (ev.vel < -1.5f) vel = L->p[L_VEL + ev.step] * 0.82f;
+                        if (ev.vel < -1.5f) vel = lead_vel(e, l, ev.set, ev.step) * 0.82f;
+                        e->fireSet = ev.set;
                         fire(e, l, ev.step, vel, 0);
+                        e->fireSet = 0;
                     }
                 } else { L->ev[k].at -= 1.0; k++; }
             }

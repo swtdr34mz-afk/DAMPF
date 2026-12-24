@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (DAMPF) */
 #include "PluginProcessor.h"
+#include "SwtdGesture.h"
 #include <numeric>
 #include "PluginEditor.h"
 #include <cmath>
@@ -60,6 +61,7 @@ juce::AudioProcessor::BusesProperties DpProcessor::buses()
 DpProcessor::DpProcessor() : AudioProcessor(buses()), apvts(*this, nullptr, "DAMPF", createLayout())
 {
     sent.assign((size_t)DP_NPARAM, -100.0f);
+    for (auto &l : want) for (auto &w : l) w.store(-100.0f);
     for (int i = 0; i < DP_NPARAM; i++) {
         params.push_back(apvts.getParameter(paramId(i)));
         raw.push_back(apvts.getRawParameterValue(paramId(i)));
@@ -182,8 +184,92 @@ void DpProcessor::setValue(int i, float v)
 }
 
 /* ------------------------------------------------------------------------------------ MIDI --- */
+/* SWTD Link, for a host that leads: the layers' steps, and the host's own variations of them */
+void DpProcessor::writeLink(juce::XmlElement &xml)
+{
+    const int per = dp_lead_per(engine), all = dp_lead_len(engine);
+    if (all == 0) { swtd::link::whole(xml, false); return; }       /* (triplets, 1/32, a cable into ADV: no grid can show it, it plays itself) */
+    std::vector<swtd::link::Pattern> ps;
+    for (int n = 0; n < DP_SETS; n++) {
+        if (n > 0 && !setUsed[n]) continue;
+        swtd::link::Pattern q;
+        q.n = n; q.length = all;
+        q.name = n == 0 ? juce::String("SEQUENCE") : "SEQUENCE " + juce::String(n + 1);
+        for (int l = 0; l < DP_LAYERS; l++) {
+            if (!dp_layer_active(engine, l)) continue;
+            swtd::link::Row w;
+            w.note = 36 + l;
+            const int len = dp_length(engine, l);
+            for (int k = 0; k < all; k++) {
+                const float v = k % per ? 0.0f : n == 0 ? value(P_L(l, L_VEL + (k / per) % len)) : dp_set(engine, n, l)->vel[(k / per) % len];
+                w.steps.push_back(v > 0.004f ? juce::jlimit(1, 127, (int)std::lround(v * 127.0f)) : 0);
+                w.chance.push_back(100);
+            }
+            q.rows.push_back(w);
+        }
+        ps.push_back(q);
+    }
+    swtd::link::whole(xml, true, ps);
+}
+
+/* SWTD Link: a layer's steps as the host has them now, or a set copied (audio thread). Where the host's grid shows a step
+   several times, the place that changed counts, and the others follow it */
+bool DpProcessor::hostMessage(const juce::MidiMessage &m)
+{
+    int pn = 0, note = 0, n = 0;
+    juce::uint8 vel[64], prob[64];
+    const int kind = swtd::link::readHost(m, pn, note, n, vel, prob, 64);
+    if (kind == 0) return false;
+    auto knob = [this](int l, int off, float v) {               /* (heard at once, the parameter follows) */
+        dp_param(engine, P_L(l, off), v);
+        want[l][off - L_PITCH].store(v);
+        triggerAsyncUpdate();
+    };
+    if (kind == 3) {
+        if (pn == note) return true;
+        for (int l = 0; l < DP_LAYERS; l++) {
+            dp_seq_t s;
+            if (pn > 0) s = *dp_set(engine, pn, l);
+            else {
+                s.d = *dp_layer_data(engine, l);
+                for (int k = 0; k < DP_STEPS; k++) { s.pitch[k] = dp_get(engine, P_L(l, L_PITCH + k)); s.vel[k] = dp_get(engine, P_L(l, L_VEL + k)); }
+            }
+            if (note > 0) *dp_set(engine, note, l) = s;
+            else for (int k = 0; k < DP_STEPS; k++) { knob(l, L_PITCH + k, s.pitch[k]); knob(l, L_VEL + k, s.vel[k]); }
+        }
+        setUsed[note] = true;
+        return true;
+    }
+    const int l = note - 36, per = dp_lead_per(engine);
+    if (l < 0 || l >= DP_LAYERS || !dp_layer_active(engine, l) || per == 0 || (pn > 0 && !setUsed[pn])) return true;
+    const int len = dp_length(engine, l);
+    float was[DP_STEPS];
+    for (int k = 0; k < DP_STEPS; k++) was[k] = pn > 0 ? dp_set(engine, pn, l)->vel[k] : dp_get(engine, P_L(l, L_VEL + k));
+    for (int i = 0; i < n; i += per) {
+        const int st = (i / per) % len, old = was[st] > 0.004f ? juce::jlimit(1, 127, (int)std::lround(was[st] * 127.0f)) : 0;
+        if (vel[i] == old) continue;
+        const float v = (float)vel[i] / 127.0f;
+        if (pn > 0) dp_set(engine, pn, l)->vel[st] = v; else knob(l, L_VEL + st, v);
+        auto &d = pn > 0 ? dp_set(engine, pn, l)->d : *dp_layer_data(engine, l);
+        if (vel[i] > 0 && d.prob[st] == 0) d.prob[st] = 100;
+    }
+    return true;
+}
+
+void DpProcessor::handleAsyncUpdate()
+{
+    for (int l = 0; l < DP_LAYERS; l++)
+        for (int k = 0; k < 2 * DP_STEPS; k++)
+            if (const float v = want[l][k].exchange(-100.0f); v > -50.0f) {
+                auto *p = params[(size_t)P_L(l, L_PITCH + k)];
+                swtd::gestureBegin(p); p->setValueNotifyingHost(p->convertTo0to1(v)); swtd::gestureEnd(p);
+            }
+}
+
 void DpProcessor::handleMidi(const juce::MidiMessage &m)
 {
+    if (m.isSysEx()) { hostMessage(m); return; }
+    if (leading && m.isNoteOn() && dp_host_hit(engine, m.getNoteNumber() - 36, m.getChannel() - 1, beatNow)) return;   /* (36-39: the layers, whatever the map) */
     if (m.isNoteOn()) dp_note(engine, gmMap.load() && m.getNoteNumber() == 38 ? 37 : m.getNoteNumber(), m.getFloatVelocity());
     else if (m.isController()) dp_cc(engine, m.getControllerNumber(), (float)m.getControllerValue() / 127.0f);
     else if (m.isAllNotesOff() || m.isAllSoundOff()) dp_all_off(engine);
@@ -194,7 +280,7 @@ void DpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     juce::ScopedNoDenormals noDenormals;
     const juce::ScopedTryLock sl(stateLock);
     const int n = buffer.getNumSamples();
-    if (!sl.isLocked()) { buffer.clear(); midi.clear(); return; }
+    if (!sl.isLocked()) { buffer.clear(); waiting.keep(midi, n, lastEnd); midi.clear(); return; }
     if ((int)extBuf.size() < n) { extBuf.resize((size_t)n); monoTmp.resize((size_t)n); }
     /* the external audio (read before the outs write over the same channels) */
     bool haveExt = false;
@@ -237,6 +323,11 @@ void DpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
             ownPpq += (double)n * (double)hb / 60.0 / rate;
         }
         hostWasPlaying = playing;
+        leading = beat.load() && playing;
+        dp_lead(engine, leading ? 1 : 0);
+        songPpq = ppq;
+        beatsASample = hb > 1.0f ? hb / 60.0 / rate : 0.0;
+        lastEnd = ppq + n * beatsASample;
         if (dawMode.load()) playing = false;           /* (DAW: the sequencer quiet, the notes play the layers) */
         dp_host_clock(engine, havePos ? 1 : 0);
         dp_transport(engine, hb, ppq, playing ? 1 : 0);
@@ -274,8 +365,10 @@ void DpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
         pos = end;
     };
     hitsToMidi(out, 0, n);                  /* (hits from the panel, at the block's start) */
+    waiting.give(beatsASample, [this](const juce::MidiMessage &m, double beats) { beatNow = beats; handleMidi(m); });
     for (const auto meta : midi) {
         renderTo(juce::jlimit(0, n, meta.samplePosition));
+        beatNow = songPpq + pos * beatsASample;
         handleMidi(meta.getMessage());
     }
     renderTo(n);
@@ -396,9 +489,49 @@ void DpProcessor::applyPreset(const std::vector<float> &v, const std::vector<dp_
     dp_mutate_clear(engine, -1);
 }
 
+/* ---------------------------------------------------------------------------------- UNDO | REDO --- */
+DpProcessor::Snap DpProcessor::snap()
+{
+    Snap s;
+    s.program = program;
+    for (auto *p : params) s.v.push_back(p->getValue());
+    const juce::ScopedLock sl(stateLock);
+    for (int l = 0; l < DP_LAYERS; l++) s.d.push_back(*dp_layer_data(engine, l));
+    return s;
+}
+
+static bool byHandOnly(int i) { return i == P_BOLT || i == P_LAYER_SEL; }      /* (held, and what the panel shows: nothing to undo) */
+
+bool DpProcessor::same(const Snap &a, const Snap &b) const
+{
+    for (size_t i = 0; i < a.v.size(); i++) if (!byHandOnly((int)i) && std::abs(a.v[i] - b.v[i]) > 1.0e-6f) return false;
+    return std::memcmp(a.d.data(), b.d.data(), sizeof(dp_layer_data_t) * a.d.size()) == 0;
+}
+
+void DpProcessor::putBack(const Snap &s)
+{
+    program = s.program;
+    for (size_t i = 0; i < params.size(); i++)
+        if (!byHandOnly((int)i) && params[i]->getValue() != s.v[i]) {
+            swtd::gestureBegin(params[i]); params[i]->setValueNotifyingHost(s.v[i]); swtd::gestureEnd(params[i]);
+        }
+    const juce::ScopedLock sl(stateLock);
+    for (int l = 0; l < DP_LAYERS; l++) *dp_layer_data(engine, l) = s.d[(size_t)l];
+}
+
+void DpProcessor::changed(const char *what, const Snap &was)
+{
+    history.before(what, what, [this, first = std::make_shared<std::unique_ptr<Snap>>(std::make_unique<Snap>(was))]() -> swtd::History::Restore {
+        auto s = std::make_shared<Snap>(*first ? **first : snap());       /* (the first time: as it was; then what is there now) */
+        first->reset();
+        return [this, s] { putBack(*s); };
+    });
+}
+
 void DpProcessor::setCurrentProgram(int index)
 {
     if (index < 0 || index >= getNumPrograms()) return;
+    if (juce::MessageManager::existsAndIsCurrentThread()) changed("PRESET", snap());
     program = index;
     std::vector<float> v((size_t)DP_NPARAM);
     std::vector<dp_layer_data_t> data(DP_LAYERS);
@@ -415,13 +548,8 @@ const juce::String DpProcessor::getProgramName(int index)
     return {};
 }
 
-static bool dataFromBase64(const juce::String &b64, std::vector<dp_layer_data_t> &data)
+static void tidy(dp_layer_data_t &d)         /* (a damaged file must not reach the engine as it is) */
 {
-    juce::MemoryOutputStream blob;
-    if (!juce::Base64::convertFromBase64(blob, b64) || blob.getDataSize() != sizeof(dp_layer_data_t) * DP_LAYERS) return false;
-    data.resize(DP_LAYERS);
-    std::memcpy(data.data(), blob.getData(), blob.getDataSize());
-    for (auto &d : data) {                   /* (a damaged file must not reach the engine as it is) */
         for (int s = 0; s < DP_STEPS; s++) {
             d.prob[s] = (juce::uint8)juce::jmin(100, (int)d.prob[s]);
             d.ratchet[s] = (juce::uint8)juce::jlimit(1, 4, (int)d.ratchet[s]);
@@ -430,7 +558,14 @@ static bool dataFromBase64(const juce::String &b64, std::vector<dp_layer_data_t>
             for (auto &lk : d.locks[s]) if (lk.off >= DP_NVOICE) lk.off = -1;
         }
         for (auto &c : d.cables) if (c.src >= DP_NSRC || c.dst >= DP_NDST) c.used = 0;
-    }
+}
+static bool dataFromBase64(const juce::String &b64, std::vector<dp_layer_data_t> &data)
+{
+    juce::MemoryOutputStream blob;
+    if (!juce::Base64::convertFromBase64(blob, b64) || blob.getDataSize() != sizeof(dp_layer_data_t) * DP_LAYERS) return false;
+    data.resize(DP_LAYERS);
+    std::memcpy(data.data(), blob.getData(), blob.getDataSize());
+    for (auto &d : data) tidy(d);
     return true;
 }
 
@@ -485,17 +620,19 @@ int DpProcessor::savePreset(const juce::String &name)
 /* ----------------------------------------------------------------------------------- state --- */
 void DpProcessor::getStateInformation(juce::MemoryBlock &dest)
 {
+    if (juce::MessageManager::existsAndIsCurrentThread()) handleUpdateNowIfNeeded();     /* (a host's step just set: its knob) */
     auto state = apvts.copyState();
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
     xml->setAttribute("outs", splitOuts.load() ? "SPLIT" : "MIX");
     xml->setAttribute("midimap", gmMap.load() ? "GM" : "OLD");
-    xml->setAttribute("mode", dawMode.load() ? "DAW" : "DAWLESS");
+    xml->setAttribute("mode", beat.load() ? "BEAT" : dawMode.load() ? "DAW" : "DAWLESS");
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("page", page.load());
     xml->setAttribute("selStep", selStep.load());
     {
         const juce::ScopedLock sl(stateLock);
+        sendParams(false);                       /* (the engine as the knobs are, also before it ever played) */
         std::vector<dp_layer_data_t> d(DP_LAYERS);
         for (int l = 0; l < DP_LAYERS; l++) d[(size_t)l] = *dp_layer_data(engine, l);
         xml->setAttribute("layers", juce::Base64::toBase64(d.data(), sizeof(dp_layer_data_t) * DP_LAYERS));
@@ -517,7 +654,10 @@ void DpProcessor::getStateInformation(juce::MemoryBlock &dest)
             }
             vs.push_back(v);
         }
-        swtd::link::write(*xml, vs, "mode", "DAW");
+        swtd::link::write(*xml, vs, "mode", "BEAT");
+        writeLink(*xml);
+        for (int k = 1; k < DP_SETS; k++)                 /* (D4WN's variations of the sequence) */
+            if (setUsed[k]) xml->setAttribute("set" + juce::String(k), juce::Base64::toBase64(dp_set(engine, k, 0), sizeof(dp_seq_t) * DP_LAYERS));
     }
     copyXmlToBinary(*xml, dest);
 }
@@ -530,6 +670,19 @@ void DpProcessor::setStateInformation(const void *data, int size)
     splitOuts = xml->getStringAttribute("outs", "MIX") == "SPLIT";
     gmMap = xml->getStringAttribute("midimap", "OLD") == "GM";   /* (a project from before keeps the old map) */
     dawMode = xml->getStringAttribute("mode", "DAWLESS") == "DAW";
+    beat = xml->getStringAttribute("mode") == "BEAT";
+    if (juce::MessageManager::existsAndIsCurrentThread()) history.clear();
+    for (int k = 1; k < DP_SETS; k++) {
+        const auto name = "set" + juce::String(k);
+        juce::MemoryOutputStream blob;
+        const bool ok = juce::Base64::convertFromBase64(blob, xml->getStringAttribute(name)) && blob.getDataSize() == sizeof(dp_seq_t) * DP_LAYERS;
+        xml->removeAttribute(name);
+        const juce::ScopedLock sl(stateLock);
+        setUsed[k] = ok;
+        if (!ok) continue;
+        std::memcpy(dp_set(engine, k, 0), blob.getData(), blob.getDataSize());
+        for (int l = 0; l < DP_LAYERS; l++) tidy(dp_set(engine, k, l)->d);
+    }
     {
         double v = xml->getDoubleAttribute("uiScale", (double)lastScale());
         uiScale.store(v > 0.0 ? (float)juce::jlimit(0.35, 1.5, v) : -1.0f);
