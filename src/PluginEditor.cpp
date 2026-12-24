@@ -1258,7 +1258,7 @@ static juce::Image *backgroundCache = nullptr;
 void Panel::paint(juce::Graphics &g)
 {
     if (backgroundCache == nullptr) {
-        backgroundCache = new swtd::picture(juce::Image::RGB, (int)(W * ART), (int)(H * ART), true);
+        backgroundCache = new juce::Image(swtd::picture(juce::Image::RGB, (int)(W * ART), (int)(H * ART), true));
         juce::Graphics bg(*backgroundCache);
         bg.addTransform(juce::AffineTransform::scale(ART));
         paintBackground(bg);
