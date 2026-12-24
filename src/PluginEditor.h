@@ -12,6 +12,7 @@
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 #include "../common/SwtdToggle.h"
+#include "../common/SwtdPicture.h"
 
 namespace dp_ui {
 
@@ -309,5 +310,6 @@ private:
     swtd::Tips tips { this, "dampf", kTips };
     swtd::ValueEntry values { this, tips };     /* Cmd/Ctrl-click a control: type its value */
     swtd::HelpButton help { "dampf" };
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DpEditor)
 };
