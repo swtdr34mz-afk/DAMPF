@@ -10,6 +10,10 @@ Discord post follow.
 - UNDO and REDO beside the name, for everything your hand changes: knobs, steps, cables and presets (Ctrl/Cmd + Z, with Shift to go forward). [minor] <!-- no-announce -->
 - In D4WN, BEAT shows the steps of the layers: the machine adds pitch, chance, ratchets, timing and locks. <!-- no-announce -->
 
+## 1.4
+- Windows: the open window needs less CPU while knobs move, by automation or MIDI. It looks the same as before. <!-- no-announce -->
+- While you drag the window's corner one picture is stretched, and drawn sharp again the moment you stop. <!-- no-announce -->
+
 ## 1.3
 - The toggle switches are rebuilt as real 3D models: up, down and middle now read at a glance. <!-- no-announce -->
 
