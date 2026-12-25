@@ -1,0 +1,24 @@
+{
+  "swtdCard": 1,
+  "plugin": "DAMPF",
+  "shelf": "DRUM",
+  "kind": "modular",
+  "tile": {
+    "code": "DMP",
+    "name": "DAMPF",
+    "body": "#23262a",
+    "accent": "#c0c4c8"
+  },
+  "pitch": "none",
+  "beat": true,
+  "tip": {
+    "roles": [
+      "drums",
+      "weird"
+    ],
+    "genres": [
+      "weird"
+    ],
+    "text": "DAMPF for percussion that wobbles and grinds."
+  }
+}
