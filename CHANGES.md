@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.6
 - In D4WN: a clip in BEAT that gets a sequence of its own shows its steps on the panel now. Before they were left out <!-- no-announce -->
 
 ## 1.5
