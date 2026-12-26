@@ -241,7 +241,16 @@ bool DpProcessor::hostMessage(const juce::MidiMessage &m)
         return true;
     }
     const int l = note - 36, per = dp_lead_per(engine);
-    if (l < 0 || l >= DP_LAYERS || !dp_layer_active(engine, l) || per == 0 || (pn > 0 && !setUsed[pn])) return true;
+    if (l < 0 || l >= DP_LAYERS || !dp_layer_active(engine, l) || per == 0) return true;
+    if (pn > 0 && !setUsed[pn]) {                               /* a free one: the panel's sequence without its hits, then the host's steps */
+        for (int k = 0; k < DP_LAYERS; k++) {
+            dp_seq_t s{};
+            dp_layer_data_default(&s.d);
+            for (int i = 0; i < DP_STEPS; i++) s.pitch[i] = dp_get(engine, P_L(k, L_PITCH + i));
+            *dp_set(engine, pn, k) = s;
+        }
+        setUsed[pn] = true;
+    }
     const int len = dp_length(engine, l);
     float was[DP_STEPS];
     for (int k = 0; k < DP_STEPS; k++) was[k] = pn > 0 ? dp_set(engine, pn, l)->vel[k] : dp_get(engine, P_L(l, L_VEL + k));
